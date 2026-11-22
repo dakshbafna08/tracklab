@@ -1,16 +1,33 @@
-import fastf1
+import json
+import sys
 
-race = fastf1.get_session(2022, "Bahrain", "R")
-race.load(laps=True, telemetry=False, weather=False, messages=False)
-laps = race.laps.copy()
-laps["LapSeconds"] = laps["LapTime"].dt.total_seconds()
+from racecar.config import RESULTS_DIR
+from racecar.data.openf1 import load_processed, pit_lane_durations
 
-clean = laps.pick_wo_box().pick_track_status("1").pick_quicklaps()
-typical = clean["LapSeconds"].median()
-in_laps = laps[laps["PitInTime"].notna()]
-out_laps = laps[laps["PitOutTime"].notna() & (laps["LapNumber"] > 1)]
-pit_loss = in_laps["LapSeconds"].median() + out_laps["LapSeconds"].median() - 2 * typical
+COUNTRY = "Australia"
+year = int(sys.argv[1]) if len(sys.argv) > 1 else 2024
 
-print("Event name:", race.event["EventName"])
-print("Total laps:", int(laps["LapNumber"].max()))
+laps = load_processed(year, COUNTRY)
+
+clean = laps[laps["is_clean"]]
+typical = clean["lap_time"].median()
+in_laps = laps[laps["is_in_lap"]]
+out_laps = laps[laps["is_pit_out_lap"] & (laps["lap_number"] > 1)]
+pit_loss = in_laps["lap_time"].median() + out_laps["lap_time"].median() - 2 * typical
+lane = pit_lane_durations(year, COUNTRY)
+
+print("Race:", COUNTRY, year)
+print("Total laps:", int(laps["lap_number"].max()))
 print(f"Pit loss: {pit_loss:.1f} s")
+print(f"Median pit lane duration: {lane.median():.1f} s")
+
+results = {
+    "year": year,
+    "total_laps": int(laps["lap_number"].max()),
+    "pit_loss": float(pit_loss),
+    "lane_duration_median": float(lane.median()),
+}
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+out = RESULTS_DIR / f"{COUNTRY.lower()}_{year}_track.json"
+out.write_text(json.dumps(results, indent=2))
+print(f"Saved {out}")
