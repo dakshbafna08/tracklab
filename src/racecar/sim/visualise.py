@@ -23,10 +23,10 @@ TRACK = "Melbourne"
 POLICY = "model"
 CHECKPOINT = None
 STRIDE = 2
-CONDITIONS = {"compound": "SOFT", "tyre_age": 0, "fuel_kg": 100.0}
+CONDITIONS = {"compound": "SOFT", "tyre_age": 30, "fuel_kg": 50.0}
 
 track = load_track(TRACK)
-car_config = load_car()
+car_config = load_car("car_calibrated")
 env = make_env(track, car_config)
 car_env = env.unwrapped
 

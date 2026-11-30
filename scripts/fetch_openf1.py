@@ -1,4 +1,5 @@
 import sys
+
 from racecar.data.openf1 import PROCESSED_DIR, processed_path, race_laps
 
 COUNTRY = "Australia"

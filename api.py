@@ -4,11 +4,14 @@ import os
 import secrets
 import sqlite3
 from typing import Optional
+from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from racecar.race.strategy import TRACKS, load_simulator
 
 try:
     import fastf1
@@ -471,6 +474,61 @@ def race_data(year: int = Query(..., ge=2018, le=2023), event: str = Query(...))
         "compound_medians": compound_medians,
         "laps": records,
     }
+
+@lru_cache(maxsize=None)
+def get_simulator(track_id: str):
+    return load_simulator(track_id)
+
+
+@app.get("/api/strategy")
+def strategy(
+    track: str = Query("MELBOURNE"),
+    stint1: str = Query(...),
+    stint2: str = Query(...),
+    pit_lap: int = Query(...),
+):
+    track_id = track.upper()
+    if track_id not in TRACKS:
+        raise HTTPException(status_code=404, detail=f"Unknown track {track}. Available: {', '.join(TRACKS)}")
+    try:
+        sim = get_simulator(track_id)
+        result = sim.evaluate(stint1.upper(), stint2.upper(), pit_lap)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=f"Strategy data not built yet: {e}")
+    except (ValueError, KeyError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"track": track_id, "total_laps": sim.total_laps, "pit_loss": round(sim.pit_loss, 2),
+            "data_source": "LAPSIM_CALIBRATED", **result}
+
+
+def simulator_for(track: str):
+    track_id = track.upper()
+    if track_id not in TRACKS:
+        raise HTTPException(status_code=404, detail=f"Unknown track {track}. Available: {', '.join(TRACKS)}")
+    try:
+        return get_simulator(track_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=f"Strategy data not built yet: {e}")
+
+
+@app.get("/api/race")
+def race(
+    track: str = Query("MELBOURNE"),
+    stint1: str = Query(...),
+    stint2: str = Query(...),
+    pit_lap: int = Query(...),
+):
+    sim = simulator_for(track)
+    try:
+        user = sim.simulate(stint1.upper(), stint2.upper(), pit_lap)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"user": user, "optimal": sim.optimise()}
+
+
+@app.get("/api/track/{track}")
+def track_view(track: str):
+    return simulator_for(track).track_view()
 
 
 # Serve frontend directly when running uvicorn api:app

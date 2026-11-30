@@ -3,10 +3,16 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import ssl
+import certifi
 import numpy as np
 import pandas as pd
 
 from racecar.config import DATA_DIR
+
+SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+
+
 
 BASE_URL = "https://api.openf1.org/v1"
 RAW_DIR = DATA_DIR / "raw"
@@ -33,7 +39,7 @@ def fetch(endpoint, **params):
             time.sleep(wait)
         _last_request = time.time()
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
+            with urllib.request.urlopen(url, timeout=30, context=SSL_CONTEXT) as response:
                 data = json.loads(response.read())
             break
         except urllib.error.HTTPError as error:
@@ -50,7 +56,7 @@ def race_session_key(year, country="Australia"):
         raise ValueError(f"No race found for {country} {year}")
     return sessions[0]["session_key"]
 
-def load_laps(session_key):
+def load_race(session_key):
     laps = pd.DataFrame(fetch("laps", session_key=session_key))
     stints = pd.DataFrame(fetch("stints", session_key=session_key))
     pits = pd.DataFrame(fetch("pit", session_key=session_key))

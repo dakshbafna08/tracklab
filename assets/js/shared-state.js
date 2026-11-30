@@ -35,15 +35,15 @@ if (typeof window !== 'undefined' && typeof window.supabase === 'undefined' && t
 }
 
 const DEFAULT_STATE = {
-  track: 'NORISRING',
-  totalLaps: 72,
+  track: 'MELBOURNE',
+  totalLaps: 58,
   stint1: 'SOFT',
   stint2: 'HARD',
   pitLap: 28,
   username: '',
   userId: null,
   email: '',
-  startingFuelKg: 105,
+  startingFuelKg: 100,
   hasCompletedGuide: false,
   trackLocked: true,
   tiresLocked: false,

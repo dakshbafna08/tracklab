@@ -259,21 +259,32 @@
         document.getElementById('tower-user-name').textContent = state.username.toUpperCase();
       }
 
-      // Check real FastF1 historical context if available
-      const f1Ctx = await TrackLabSim.fetchFastF1Context(trackKey);
-      const pill = document.getElementById('sim-data-source-pill');
-      if (f1Ctx.available) {
-        pill.textContent = `FASTF1 CALIBRATED (${f1Ctx.year})`;
-        pill.className = 'px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E]';
-      } else {
-        pill.textContent = 'MODELED ESTIMATE (PIRELLI PHYSICS)';
-      }
-
       const pitLap = Math.min(track.laps - 3, Math.max(3, Number(state.pitLap) || 18));
       const userStrategy = { trackKey, stint1: state.stint1 || 'SOFT', stint2: state.stint2 || 'HARD', pitLap };
 
-      const userSim = TrackLabSim.simulate(userStrategy, f1Ctx.weather);
-      const optResult = TrackLabSim.optimise(trackKey, f1Ctx.weather);
+      const pill = document.getElementById('sim-data-source-pill');
+      const greenPill = 'px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E]';
+      pill.textContent = 'BUILDING RACE MODEL…';
+      const [backend, view] = await Promise.all([
+        TrackLabSim.fetchRace(userStrategy),
+        TrackLabSim.fetchTrackView(trackKey)
+      ]);
+
+      let userSim, optResult, dataSource;
+      if (backend) {
+        userSim = backend.user;
+        optResult = backend.optimal;
+        dataSource = 'LAPSIM_CALIBRATED';
+        pill.textContent = 'LAPSIM CALIBRATED (OPENF1 2024)';
+        pill.className = greenPill;
+      } else {
+        const f1Ctx = await TrackLabSim.fetchFastF1Context(trackKey);
+        userSim = TrackLabSim.simulate(userStrategy, f1Ctx.weather);
+        optResult = TrackLabSim.optimise(trackKey, f1Ctx.weather);
+        dataSource = f1Ctx.available ? 'FASTF1_CALIBRATED' : 'MODELED_ESTIMATE';
+        pill.textContent = f1Ctx.available ? `FASTF1 CALIBRATED (${f1Ctx.year})` : 'MODELED ESTIMATE (OFFLINE)';
+        if (f1Ctx.available) pill.className = greenPill;
+      }
       const optStrategy = optResult.strategy;
 
       // Update Stint Plan Bars
@@ -293,15 +304,27 @@
         simOptResult: JSON.stringify(optResult),
         simUserStrategy: JSON.stringify(userStrategy),
         simOptStrategy: JSON.stringify(optStrategy),
-        simDataSource: f1Ctx.available ? 'FASTF1_CALIBRATED' : 'MODELED_ESTIMATE'
+        simDataSource: dataSource
       });
 
       // Track SVG geometry setup
+      const svgEl = document.getElementById('radar-svg');
       const pathEl = document.getElementById('radar-path');
-      pathEl.setAttribute('d', track.svgPath);
-      const pathLen = pathEl.getTotalLength ? pathEl.getTotalLength() : 900;
       const dotUser = document.getElementById('dot-user');
       const dotOpt = document.getElementById('dot-opt');
+      if (view) {
+        const unit = Number(view.viewBox.split(' ')[2]) / 500;
+        svgEl.setAttribute('viewBox', view.viewBox);
+        pathEl.setAttribute('d', view.svgPath);
+        pathEl.setAttribute('stroke-width', 8 * unit);
+        [dotUser, dotOpt].forEach(dot => {
+          dot.setAttribute('r', 7 * unit);
+          dot.setAttribute('stroke-width', 2 * unit);
+        });
+      } else {
+        pathEl.setAttribute('d', track.svgPath);
+      }
+      const pathLen = pathEl.getTotalLength ? pathEl.getTotalLength() : 900;
 
       // Pace chart canvas
       const canvas = document.getElementById('paceChart');
@@ -347,8 +370,12 @@
       // Live race animation loop
       let lapIdx = 0;
       let speedMult = 1;
-      let tickCounter = 0;
-      let timer = null;
+      const secondsPerLap = 1.0;
+      const raceEnd = Math.max(userSim.totalTime, optResult.totalTime);
+      const raceSecondsPerMs = raceEnd / (track.laps * secondsPerLap * 1000);
+      let clock = 0;
+      let lastFrame = null;
+      let frameId = null;
 
       function updateLapUI(idx) {
         const uLap = userSim.laps[idx];
@@ -426,35 +453,75 @@
       }
 
       // Smooth radar marker movement
-      function stepFrame() {
-        tickCounter++;
-        const fracU = ((lapIdx + (tickCounter % 8) / 8) * pathLen) % pathLen;
-        const fracO = (((lapIdx + 0.04) + (tickCounter % 8) / 8) * pathLen) % pathLen;
-
-        if (pathEl.getPointAtLength) {
-          const pU = pathEl.getPointAtLength(fracU);
-          const pO = pathEl.getPointAtLength(fracO);
-          dotUser.setAttribute('cx', pU.x);
-          dotUser.setAttribute('cy', pU.y);
-          dotOpt.setAttribute('cx', pO.x);
-          dotOpt.setAttribute('cy', pO.y);
-        }
-
-        if (tickCounter % 4 === 0 && lapIdx < track.laps - 1) {
-          lapIdx++;
-          updateLapUI(lapIdx);
-          if (lapIdx === track.laps - 1) {
-            clearInterval(timer);
+      function lapPoint(fraction) {
+        if (view) {
+          const f = view.lapFraction;
+          let lo = 0;
+          let hi = f.length - 1;
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (f[mid] <= fraction) lo = mid;
+            else hi = mid - 1;
           }
+          const next = (lo + 1) % f.length;
+          const span = (next === 0 ? 1 : f[next]) - f[lo];
+          const t = span > 0 ? (fraction - f[lo]) / span : 0;
+          const a = view.points[lo];
+          const b = view.points[next];
+          return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t };
+        }
+        return pathEl.getPointAtLength ? pathEl.getPointAtLength(fraction * pathLen) : { x: 0, y: 0 };
+      }
+
+      function carPosition(sim, time) {
+        const i = sim.laps.findIndex(l => l.cumTime > time);
+        if (i === -1) return lapPoint(0);
+        const lapStart = i === 0 ? 0 : sim.laps[i - 1].cumTime;
+        const pitTime = sim.laps[i].cumTime - lapStart - sim.laps[i].time;
+        const driven = time - lapStart - pitTime;
+        if (driven < 0) return lapPoint(0);
+        return lapPoint(Math.min(driven / sim.laps[i].time, 0.9999));
+      }
+
+      function lapsDone(sim) {
+        return sim.laps.filter(l => l.cumTime <= clock).length;
+      }
+
+      function render() {
+        const pU = carPosition(userSim, clock);
+        const pO = carPosition(optResult, clock);
+        dotUser.setAttribute('cx', pU.x);
+        dotUser.setAttribute('cy', pU.y);
+        dotOpt.setAttribute('cx', pO.x);
+        dotOpt.setAttribute('cy', pO.y);
+
+        const idx = Math.min(track.laps - 1, Math.max(lapsDone(userSim), lapsDone(optResult)));
+        if (idx !== lapIdx) {
+          lapIdx = idx;
+          updateLapUI(lapIdx);
         }
       }
 
+      function frame(now) {
+        if (lastFrame !== null) {
+          clock = Math.min(raceEnd, clock + (now - lastFrame) * raceSecondsPerMs * speedMult);
+        }
+        lastFrame = now;
+        render();
+        frameId = clock < raceEnd ? requestAnimationFrame(frame) : null;
+      }
+
+      function stopLoop() {
+        if (frameId !== null) cancelAnimationFrame(frameId);
+        frameId = null;
+        lastFrame = null;
+      }
+
       function startLoop(mult) {
-        if (timer) clearInterval(timer);
+        stopLoop();
         speedMult = mult;
-        if (mult === 0) return;
-        const interval = Math.max(40, Math.round(140 / mult));
-        timer = setInterval(stepFrame, interval);
+        if (mult === 0 || clock >= raceEnd) return;
+        frameId = requestAnimationFrame(frame);
       }
 
       document.querySelectorAll('.speed-btn').forEach(btn => {
@@ -470,15 +537,16 @@
       });
 
       document.getElementById('btn-skip-finish').addEventListener('click', () => {
-        if (timer) clearInterval(timer);
-        lapIdx = track.laps - 1;
-        updateLapUI(lapIdx);
+        stopLoop();
+        clock = raceEnd;
+        render();
       });
 
       document.getElementById('btn-go-results').addEventListener('click', () => goTo(10));
       document.getElementById('btn-finish-debrief').addEventListener('click', () => goTo(10));
 
       updateLapUI(0);
+      render();
       startLoop(1);
     })();
   </script>

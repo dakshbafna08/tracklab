@@ -40,6 +40,25 @@ const TrackLabSim = (() => {
       fastf1Event: { year: 2022, event: 'Germany' },
       characteristics: 'Historic Bavarian street circuit featuring the extreme Grundig hairpin, high-speed Dutzendteich straight, and heavy braking zones.',
       svgPath: 'M 80 150 L 380 150 C 430 150, 440 120, 410 100 L 370 75 C 340 55, 300 70, 270 85 L 120 85 C 80 85, 60 110, 80 150 Z'
+    },
+    'MELBOURNE': {
+      id: 'MELBOURNE',
+      name: 'Albert Park Circuit',
+      shortName: 'Melbourne',
+      country: 'Australia',
+      location: 'Melbourne, Victoria',
+      laps: 58,
+      lengthKm: 5.278,
+      baseLapTime: 83.25,
+      pitLoss: 20.9,
+      fuelEffect: 0.050,
+      tireStress: 'MEDIUM',
+      degradationMult: 1.0,
+      corners: 14,
+      topSpeedKmh: 325,
+      fastf1Event: null,
+      characteristics: 'Fast parkland street circuit around Albert Park Lake; calibrated from OpenF1 2024 race data.',
+      svgPath: 'M 237 163 L 232 158 L 227 153 L 222 148 L 217 143 L 212 139 L 207 134 L 207 128 L 208 121 L 205 114 L 200 110 L 195 105 L 190 100 L 186 95 L 181 90 L 177 84 L 173 79 L 169 73 L 166 67 L 169 62 L 175 60 L 181 57 L 181 50 L 181 44 L 180 37 L 183 31 L 188 26 L 194 22 L 200 19 L 206 16 L 213 14 L 219 10 L 225 10 L 230 14 L 237 15 L 244 16 L 250 19 L 255 24 L 259 30 L 260 37 L 262 43 L 263 50 L 265 57 L 263 63 L 257 66 L 255 72 L 254 79 L 253 86 L 252 93 L 252 100 L 254 106 L 257 113 L 260 119 L 265 124 L 270 128 L 275 133 L 281 137 L 288 137 L 295 135 L 300 139 L 306 144 L 311 148 L 316 153 L 321 158 L 324 164 L 327 170 L 329 177 L 331 184 L 332 190 L 334 197 L 332 202 L 325 205 L 319 207 L 313 210 L 306 210 L 301 205 L 298 199 L 294 193 L 290 187 L 285 191 L 281 197 L 274 197 L 269 193 L 264 188 L 259 184 L 254 179 L 249 174 L 244 169 L 239 164 Z'
     }
   };
 
@@ -314,6 +333,32 @@ const TrackLabSim = (() => {
     }
   }
 
+  async function fetchBackend(path) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      const res = await fetch(`${API_BASE}${path}`, { signal: controller.signal });
+      clearTimeout(timeout);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function fetchRace(strategy) {
+    const params = new URLSearchParams({
+      track: strategy.trackKey,
+      stint1: strategy.stint1,
+      stint2: strategy.stint2,
+      pit_lap: strategy.pitLap
+    });
+    return fetchBackend(`/api/race?${params}`);
+  }
+
+  function fetchTrackView(trackKey) {
+    return fetchBackend(`/api/track/${encodeURIComponent(trackKey)}`);
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // 7. FORMATTERS & ACCESSORS
   // ─────────────────────────────────────────────────────────────────────────
@@ -356,6 +401,8 @@ const TrackLabSim = (() => {
     simulate,
     optimise,
     fetchFastF1Context,
+    fetchRace,
+    fetchTrackView,
     formatTime,
     formatLapTime,
     formatGap,
