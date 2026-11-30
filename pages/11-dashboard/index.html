@@ -218,23 +218,18 @@
 
       await loadHistory();
 
-      // Quick launch: 6 real circuits from Supabase
+      // Quick launch: 6 real circuits
       const quickGrid = document.getElementById('quick-tracks-grid');
-      const sb = getSupabase();
-      const { data: tracks } = sb
-        ? await sb.from('tracks')
-            .select('id, name, fastf1_event, total_laps, pit_loss_seconds, tyre_degradation(compound)')
-            .order('name')
-        : { data: [] };
-      const quick = (tracks || []).slice(0, 6);
+      const catalog = await TrackLabSim.fetchCatalog();
+      const quick = ((catalog && catalog.tracks) || []).slice().sort((x, y) => x.name.localeCompare(y.name)).slice(0, 6);
 
       quickGrid.innerHTML = quick.map(t => `
-        <button type="button" data-qtrack="${t.id}"
+        <button type="button" data-qtrack="${t.trackKey}"
                 class="panel p-5 text-left hover:border-white/30 transition-all flex justify-between items-center">
           <div>
-            <div class="mono text-[10px] text-zinc-500 uppercase">${t.fastf1_event || ''}</div>
+            <div class="mono text-[10px] text-zinc-500 uppercase">${t.event || ''}</div>
             <div class="font-bold text-white text-base mt-0.5">${t.name}</div>
-            <div class="mono text-xs text-zinc-400 mt-1">${t.total_laps} Laps • ${Number(t.pit_loss_seconds).toFixed(1)}s Pit Loss</div>
+            <div class="mono text-xs text-zinc-400 mt-1">${t.totalLaps} Laps • ${Number(t.pitLoss).toFixed(1)}s Pit Loss</div>
           </div>
           <span class="text-[#E10600] font-bold text-sm">&rarr;</span>
         </button>
@@ -242,14 +237,16 @@
 
       quickGrid.querySelectorAll('[data-qtrack]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const t = quick.find(x => x.id === btn.dataset.qtrack);
+          const t = quick.find(x => x.trackKey === btn.dataset.qtrack);
           saveState({
-            trackId: t.id,
+            trackKey: t.trackKey,
+            trackId: null,
             track: t.name,
-            totalLaps: t.total_laps,
-            pitLossSeconds: Number(t.pit_loss_seconds),
-            availableCompounds: (t.tyre_degradation || []).map(d => d.compound)
+            totalLaps: t.totalLaps,
+            pitLossSeconds: t.pitLoss,
+            availableCompounds: t.compounds
           });
+          getSupabaseTrackId(t.name).then(id => saveState({ trackId: id }));
           goTo(5);
         });
       });

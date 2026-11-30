@@ -3,8 +3,6 @@
  * =========================================================================
  */
 
-const API_BASE = 'http://localhost:8000';
-
 // Supabase Cloud Project Configuration
 const SUPABASE_URL = 'https://ejbrepdwafsjxyhoufut.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_g-qWZ-McCCBXz-l7lcEVkQ_xOezN_Jw';
@@ -36,6 +34,7 @@ if (typeof window !== 'undefined' && typeof window.supabase === 'undefined' && t
 
 const DEFAULT_STATE = {
   track: 'Melbourne',
+  trackKey: 'Melbourne',
   trackId: null,
   totalLaps: 58,
   stint1: 'SOFT',
@@ -214,26 +213,20 @@ async function hashPassword(plainText, salt = 'tracklab_f1_telemetry') {
 /**
  * Helper to fetch a valid Track UUID from Supabase 'tracks' table
  */
-let cachedTrackId = '8242f5b2-4c1b-4387-b790-8ace8fce93a0';
 async function getSupabaseTrackId(trackName = 'Melbourne') {
   const sb = getSupabase();
   if (sb) {
     try {
       const { data, error } = await sb.from('tracks').select('id, name');
       if (!error && data && data.length > 0) {
-        const match = data.find(t => t.name && t.name.toLowerCase().includes(trackName.toLowerCase()));
-        if (match) {
-          cachedTrackId = match.id;
-          return match.id;
-        }
-        cachedTrackId = data[0].id;
-        return data[0].id;
+        const match = data.find(t => t.name && t.name.toLowerCase() === trackName.toLowerCase());
+        return match ? match.id : null;
       }
     } catch (e) {
       console.warn('[TrackLab] Track UUID lookup warning:', e);
     }
   }
-  return cachedTrackId;
+  return null;
 }
 
 /**
@@ -720,7 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (apiStatusEl) {
     const checkApi = async () => {
       let isSupabaseOnline = false;
-      let isFastF1Online = false;
+      let isModelOnline = false;
 
       // Supabase connection test
       const sb = getSupabase();
@@ -733,21 +726,17 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch {}
       }
 
-      // FastAPI / Local backend test
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 2000);
-        const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
-        clearTimeout(timeout);
-        if (res.ok) isFastF1Online = true;
-      } catch {}
+      if (typeof TrackLabSim !== 'undefined') {
+        const catalog = await TrackLabSim.fetchCatalog();
+        isModelOnline = Boolean(catalog && catalog.tracks && catalog.tracks.length);
+      }
 
-      if (isSupabaseOnline && isFastF1Online) {
-        apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]"></span> Supabase + FastF1';
+      if (isSupabaseOnline && isModelOnline) {
+        apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]"></span> Supabase + Lap Sim';
       } else if (isSupabaseOnline) {
         apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]"></span> Supabase Cloud';
-      } else if (isFastF1Online) {
-        apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]"></span> FastF1 Engine';
+      } else if (isModelOnline) {
+        apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]"></span> Lap Sim Model';
       } else {
         apiStatusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#E10600]"></span> Supabase Required';
       }

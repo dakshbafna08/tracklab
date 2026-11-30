@@ -35,8 +35,8 @@
     </div>
 
     <div class="hidden md:flex items-center gap-3 mono text-xs">
-      <span class="px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E]">
-        2022 F1 RACE DATA
+      <span id="sim-data-pill" class="px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E]">
+        OPENF1 RACE DATA
       </span>
       <span id="sim-flag-pill" class="px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E] font-semibold">
         GREEN FLAG
@@ -81,14 +81,14 @@
           </div>
 
           <!-- Optimal Strategy Row -->
-          <div class="sub-box p-4 mb-5 border-l-4 border-l-[#E10600]">
+          <div class="sub-box p-4 mb-5 border-l-4 border-l-[#A855F7]">
             <div class="flex justify-between items-center mb-1.5">
-              <span class="font-semibold text-sm text-[#E10600]">OPTIMAL MODEL</span>
-              <span id="tower-opt-pos" class="mono text-xs font-bold px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600]">P2</span>
+              <span class="font-semibold text-sm text-[#A855F7]">OPTIMAL MODEL</span>
+              <span id="tower-opt-pos" class="mono text-xs font-bold px-2 py-0.5 rounded bg-[#A855F7]/20 text-[#A855F7]">P2</span>
             </div>
             <div class="flex justify-between items-center mono text-xs">
               <span id="tower-opt-comp" class="flex items-center gap-2 text-zinc-300">—</span>
-              <span id="tower-opt-gap" class="font-bold text-[#E10600]">—</span>
+              <span id="tower-opt-gap" class="font-bold text-[#A855F7]">—</span>
             </div>
             <div class="flex justify-between mono text-[11px] text-zinc-500 mt-2">
               <span>Last Lap</span>
@@ -111,7 +111,7 @@
             <div>
               <div class="flex justify-between text-[10px] text-zinc-500 mb-1">
                 <span>OPTIMAL TARGET</span>
-                <span id="plan-opt-label" class="text-[#E10600]">—</span>
+                <span id="plan-opt-label" class="text-[#A855F7]">—</span>
               </div>
               <div class="w-full h-3 bg-white/5 rounded-full overflow-hidden flex">
                 <div id="sim-opt-bar1" class="h-full" style="width: 50%;"></div>
@@ -149,9 +149,9 @@
 
         <!-- Real track outline with both cars on it -->
         <div class="relative flex-1 min-h-[250px] bg-black/40 border border-white/10 rounded-2xl flex items-center justify-center p-4 overflow-hidden">
-          <svg id="radar-svg" viewBox="0 0 500 220" class="w-full h-full max-h-[300px]">
+          <svg id="radar-svg" viewBox="0 0 500 220" class="w-full h-full">
             <path id="radar-path" d="M 250 110 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle id="dot-opt" cx="250" cy="110" r="7" fill="#E10600" stroke="#09090B" stroke-width="2"/>
+            <circle id="dot-opt" cx="250" cy="110" r="7" fill="#A855F7" stroke="#09090B" stroke-width="2"/>
             <circle id="dot-user" cx="250" cy="110" r="7" fill="#FFFFFF" stroke="#09090B" stroke-width="2"/>
           </svg>
 
@@ -163,7 +163,7 @@
 
           <div class="absolute bottom-3 left-4 flex items-center gap-4 mono text-[11px] bg-black/70 px-3 py-1.5 rounded-full border border-white/10">
             <span class="flex items-center gap-1.5 text-white"><span class="w-2.5 h-2.5 rounded-full bg-white"></span> YOU</span>
-            <span class="flex items-center gap-1.5 text-zinc-300"><span class="w-2.5 h-2.5 rounded-full bg-[#E10600]"></span> OPTIMAL</span>
+            <span class="flex items-center gap-1.5 text-zinc-300"><span class="w-2.5 h-2.5 rounded-full bg-[#A855F7]"></span> OPTIMAL</span>
           </div>
         </div>
 
@@ -206,7 +206,7 @@
             <canvas id="paceChart" width="290" height="145" class="w-full h-[145px]"></canvas>
             <div class="flex justify-between mono text-[10px] text-zinc-500 mt-2">
               <span class="text-white">— You</span>
-              <span class="text-[#E10600]">— Optimal Model</span>
+              <span class="text-[#A855F7]">— Optimal Model</span>
             </div>
           </div>
 
@@ -255,8 +255,9 @@
       function formatGap(sec) {
         return `${sec >= 0 ? '+' : '-'}${Math.abs(sec).toFixed(2)}s`;
       }
-      const ringClass = (c) => c === 'SOFT' ? 'tire-soft' : (c === 'MEDIUM' ? 'tire-medium' : 'tire-hard');
-      const compoundColor = (c) => ({ SOFT: '#E10600', MEDIUM: '#EAB308', HARD: '#E4E4E7', INTERMEDIATE: '#22C55E', WET: '#3B82F6' }[c] || '#71717A');
+      const ringClass = TrackLabSim.ringClass;
+      const compoundColor = TrackLabSim.compoundColor;
+      const OPTIMAL = TrackLabSim.OPTIMAL_COLOR;
 
       function showError(msg) {
         const box = document.getElementById('sim-error');
@@ -275,11 +276,16 @@
       }
 
       // ---------- the strategy the user picked ----------
-      const trackName = state.track || 'Melbourne';
-      const totalLaps = Number(state.totalLaps) || 58;
+      const catalogTrack = await TrackLabSim.findTrack(state);
+      if (!catalogTrack) {
+        showError('No circuit selected. Go back and pick a circuit first.');
+        return;
+      }
+      const trackKey = catalogTrack.trackKey;
+      const trackName = catalogTrack.name;
+      const totalLaps = catalogTrack.totalLaps;
       const stint1 = (state.stint1 || 'MEDIUM').toUpperCase();
       const stint2 = (state.stint2 || 'HARD').toUpperCase();
-      const pitLap = Math.min(totalLaps - 1, Math.max(1, Number(state.pitLap) || 18));
 
       document.getElementById('sim-circuit-subtitle').textContent = `${trackName} • ${totalLaps} Laps`;
       document.getElementById('radar-circuit-title').textContent = trackName;
@@ -287,129 +293,105 @@
       if (state.username) {
         document.getElementById('tower-user-name').textContent = state.username.toUpperCase();
       }
+
+      const [index, view] = await Promise.all([
+        TrackLabSim.fetchTrackIndex(trackKey),
+        TrackLabSim.fetchTrackView(trackKey)
+      ]);
+      if (!index || !view) {
+        showError(`Model results for ${trackName} are missing. Run scripts/build_tracks.py and commit results/races/.`);
+        return;
+      }
+      const pitLap = Math.min(index.maxPitLap, Math.max(index.minPitLap, Number(state.pitLap) || 18));
+      const years = index.dataYears || [];
+      document.getElementById('sim-data-pill').textContent = years.length
+        ? `OPENF1 ${years[0]}${years.length > 1 ? '–' + years[years.length - 1] : ''} RACE DATA`
+        : 'OPENF1 RACE DATA';
       setPlanBar('sim-user', 'plan-user-label', stint1, stint2, pitLap, totalLaps);
 
-      if (!state.trackId) {
-        showError('No circuit selected. Go back and pick a circuit first.');
+      if (!index.compounds.includes(stint1) || !index.compounds.includes(stint2) || stint1 === stint2) {
+        showError(`${stint1} → ${stint2} isn't available at ${trackName}. Pick two different compounds from: ${index.compounds.join(', ')}.`);
         return;
       }
 
       // ---------- draw the real track outline (TUM centerline) ----------
+      const svgEl = document.getElementById('radar-svg');
       const pathEl = document.getElementById('radar-path');
       const dotUser = document.getElementById('dot-user');
       const dotOpt = document.getElementById('dot-opt');
-      let pathLen = 0;
+      const [, , vbW, vbH] = view.viewBox.split(' ').map(Number);
+      const box = svgEl.getBoundingClientRect();
+      const unit = box.width && box.height ? 1 / Math.min(box.width / vbW, box.height / vbH) : Math.max(vbW, vbH) / 500;
+      svgEl.setAttribute('viewBox', view.viewBox);
+      pathEl.setAttribute('d', view.svgPath);
+      pathEl.setAttribute('stroke-width', 6 * unit);
+      [dotUser, dotOpt].forEach(dot => {
+        dot.setAttribute('r', 7 * unit);
+        dot.setAttribute('stroke-width', 2 * unit);
+      });
 
-      async function drawTrack() {
-        try {
-          const sb = getSupabase();
-          if (!sb) return;
-          const { data } = await sb.from('tracks').select('centerline_file').eq('id', state.trackId).single();
-          if (!data?.centerline_file) return;
-          const res = await fetch('../../' + data.centerline_file);
-          if (!res.ok) return;
-          const pts = (await res.text()).split('\n')
-            .filter(line => line.trim() && !line.startsWith('#'))
-            .map(line => line.split(',').slice(0, 2).map(Number))
-            .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
-          if (pts.length < 3) return;
-
-          // Fit the track into the 500 x 220 box with a margin
-          const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-          const minX = Math.min(...xs), maxX = Math.max(...xs);
-          const minY = Math.min(...ys), maxY = Math.max(...ys);
-          const scale = Math.min(470 / (maxX - minX), 195 / (maxY - minY));
-          const offX = (500 - (maxX - minX) * scale) / 2;
-          const offY = (220 - (maxY - minY) * scale) / 2;
-          const d = pts.map(([x, y], i) =>
-            `${i ? 'L' : 'M'}${(offX + (x - minX) * scale).toFixed(1)},${(offY + (maxY - y) * scale).toFixed(1)}`
-          ).join(' ') + ' Z';
-          pathEl.setAttribute('d', d);
-          pathLen = pathEl.getTotalLength();
-        } catch (e) {
-          console.warn('[TrackLab] Could not draw track:', e);
-        }
-      }
-
-      // ---------- get both races from the backend ----------
-      // Same strategy as last time? Reuse the stored result so a replay doesn't save a duplicate.
-      const simKey = `${state.trackId}|${stint1}|${stint2}|${pitLap}|${state.userId || 'guest'}`;
-
-      async function callApi(method, url, body) {
-        const res = await fetch(url, {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          body: body ? JSON.stringify(body) : undefined
-        });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.detail || `Backend error ${res.status}`);
-        return json;
-      }
-
-      async function runUserRace() {
-        if (state.userId) {
-          // Logged in: save the strategy, then simulate it (the backend saves the result too)
-          const save = await TrackLabDB.saveStrategy({
-            track: trackName,
-            name: `${trackName}: ${stint1} → ${stint2} (L${pitLap})`,
-            starting_compound: stint1,
-            new_compound: stint2,
-            lap: pitLap
-          });
-          if (!save.ok || !save.strategyId) throw new Error(`Could not save strategy: ${save.error || 'unknown error'}`);
-          return { data: await callApi('POST', `${API_BASE}/simulate/${save.strategyId}`), saved: true };
-        }
-        // Guest: simulate without saving anything
-        const data = await callApi('POST', `${API_BASE}/simulate-preview`, {
-          track_id: state.trackId,
-          starting_compound: stint1,
-          pit_stops: [{ lap: pitLap, new_compound: stint2 }]
-        });
-        return { data, saved: false };
-      }
-
-      async function getResult() {
-        try {
-          const cached = JSON.parse(state.simUserResult || 'null');
-          if (cached && cached.key === simKey && cached.opt) return cached;
-        } catch {}
-
-        const [user, opt] = await Promise.all([
-          runUserRace(),
-          callApi('GET', `${API_BASE}/optimal/${state.trackId}`)
-        ]);
-
-        const result = {
-          key: simKey,
-          track: user.data.track || trackName,
-          totalLaps,
-          totalTime: user.data.total_time_seconds,
-          laps: user.data.laps,
-          strategy: { stint1, stint2, pitLap },
-          pitLoss: Number(state.pitLossSeconds) || null,
-          saved: user.saved,
-          opt: {
-            totalTime: opt.total_time_seconds,
-            laps: opt.laps,
-            strategy: opt.strategy
-          }
-        };
-        saveState({ simUserResult: JSON.stringify(result) });
-        return result;
-      }
-
-      let sim;
-      try {
-        [sim] = await Promise.all([getResult(), drawTrack()]);
-      } catch (e) {
-        console.warn('[TrackLab] Simulation failed:', e);
-        showError(`Couldn't run the simulation: ${e.message}. Make sure the backend is running (${API_BASE}).`);
+      // ---------- get both races from the model's exported results ----------
+      const best = index.optimal;
+      const [userRace, optRace] = await Promise.all([
+        TrackLabSim.fetchStrategy(trackKey, stint1, stint2, pitLap),
+        TrackLabSim.fetchStrategy(trackKey, best.stint1, best.stint2, best.pitLap)
+      ]);
+      if (!userRace || !optRace) {
+        showError(`Couldn't load the model results for this strategy at ${trackName}.`);
         return;
       }
+
+      // Same strategy as last time? Reuse the stored result so a replay doesn't save a duplicate.
+      const simKey = `${trackKey}|${stint1}|${stint2}|${pitLap}|${state.userId || 'guest'}|${index.carFingerprint}`;
+      let previous = null;
+      try { previous = JSON.parse(state.simUserResult || 'null'); } catch {}
+
+      const sim = {
+        key: simKey,
+        track: trackName,
+        trackKey,
+        totalLaps,
+        totalTime: userRace.totalTime,
+        laps: userRace.laps,
+        strategy: { stint1, stint2, pitLap },
+        pitLoss: index.pitLoss,
+        saved: Boolean(previous && previous.key === simKey && previous.saved),
+        opt: {
+          totalTime: optRace.totalTime,
+          laps: optRace.laps,
+          strategy: { stint1: best.stint1, stint2: best.stint2, pitLap: best.pitLap }
+        }
+      };
+      saveState({ simUserResult: JSON.stringify(sim) });
+
+      async function saveRace() {
+        if (!state.userId || sim.saved) return;
+        const save = await TrackLabDB.saveStrategy({
+          track: trackName,
+          name: `${trackName}: ${stint1} → ${stint2} (L${pitLap})`,
+          starting_compound: stint1,
+          new_compound: stint2,
+          lap: pitLap
+        });
+        if (!save.ok || !save.strategyId) throw new Error(save.error || 'could not save the strategy');
+        const { error } = await getSupabase().from('simulation_results').insert([{
+          strategy_id: save.strategyId,
+          total_time_seconds: sim.totalTime,
+          optimal_time_seconds: sim.opt.totalTime
+        }]);
+        if (error) throw new Error(error.message);
+        sim.saved = true;
+        saveState({ simUserResult: JSON.stringify(sim) });
+      }
+
       document.getElementById('radar-loading').classList.add('hidden');
       const laps = sim.laps;
       const optLaps = sim.opt.laps;
       const optStrat = sim.opt.strategy;
+      saveRace().catch(e => {
+        console.warn('[TrackLab] Could not save race:', e);
+        logRadio('DATA', `Couldn't save this race to your dashboard (${e.message}).`);
+      });
       setPlanBar('sim-opt', 'plan-opt-label', optStrat.stint1, optStrat.stint2, optStrat.pitLap, totalLaps);
 
       // ---------- pace chart (faster laps drawn higher) ----------
@@ -434,7 +416,7 @@
       function drawPaceChart(upToIdx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         if (upToIdx < 1) return;
-        plotLine(optLaps.slice(0, upToIdx + 1), '#E10600');
+        plotLine(optLaps.slice(0, upToIdx + 1), OPTIMAL);
         plotLine(laps.slice(0, upToIdx + 1), '#FFFFFF');
       }
 
@@ -527,37 +509,79 @@
       }
 
       // ---------- animation ----------
-      const TICKS_PER_LAP = 6;
+      const secondsPerLap = 1.0;
+      const raceEnd = Math.max(sim.totalTime, sim.opt.totalTime);
+      const raceSecondsPerMs = raceEnd / (totalLaps * secondsPerLap * 1000);
       let lapIdx = 0;
-      let tick = 0;
-      let timer = null;
+      let clock = 0;
+      let speedMult = 1;
+      let lastFrame = null;
+      let frameId = null;
 
-      function moveDots() {
-        if (!pathLen) return;
-        const frac = (tick % TICKS_PER_LAP) / TICKS_PER_LAP;
-        // Put the optimal car ahead/behind by the time gap (as a fraction of a lap)
-        const lapTime = laps[lapIdx].time;
-        const ahead = Math.max(-0.45, Math.min(0.45, currentGap / lapTime));
-        const pU = pathEl.getPointAtLength(frac * pathLen);
-        const pO = pathEl.getPointAtLength((((frac + ahead) % 1) + 1) % 1 * pathLen);
-        dotUser.setAttribute('cx', pU.x); dotUser.setAttribute('cy', pU.y);
-        dotOpt.setAttribute('cx', pO.x); dotOpt.setAttribute('cy', pO.y);
+      function lapPoint(fraction) {
+        const f = view.lapFraction;
+        let lo = 0;
+        let hi = f.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (f[mid] <= fraction) lo = mid;
+          else hi = mid - 1;
+        }
+        const next = (lo + 1) % f.length;
+        const span = (next === 0 ? 1 : f[next]) - f[lo];
+        const t = span > 0 ? (fraction - f[lo]) / span : 0;
+        const a = view.points[lo];
+        const b = view.points[next];
+        return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t };
       }
 
-      function stepFrame() {
-        tick++;
-        moveDots();
-        if (tick % TICKS_PER_LAP === 0 && lapIdx < laps.length - 1) {
-          lapIdx++;
+      function carPosition(raceLaps, time) {
+        const i = raceLaps.findIndex(l => l.cumTime > time);
+        if (i === -1) return lapPoint(0);
+        const lapStart = i === 0 ? 0 : raceLaps[i - 1].cumTime;
+        const pitTime = raceLaps[i].cumTime - lapStart - raceLaps[i].time;
+        const driven = time - lapStart - pitTime;
+        if (driven < 0) return lapPoint(0);
+        return lapPoint(Math.min(driven / raceLaps[i].time, 0.9999));
+      }
+
+      function lapsDone(raceLaps) {
+        return raceLaps.filter(l => l.cumTime <= clock).length;
+      }
+
+      function render() {
+        const pU = carPosition(laps, clock);
+        const pO = carPosition(optLaps, clock);
+        dotUser.setAttribute('cx', pU.x); dotUser.setAttribute('cy', pU.y);
+        dotOpt.setAttribute('cx', pO.x); dotOpt.setAttribute('cy', pO.y);
+
+        const idx = Math.min(totalLaps - 1, Math.max(lapsDone(laps), lapsDone(optLaps)));
+        if (idx !== lapIdx) {
+          lapIdx = idx;
           updateLapUI(lapIdx);
-          if (lapIdx === laps.length - 1) clearInterval(timer);
         }
       }
 
+      function frame(now) {
+        if (lastFrame !== null) {
+          clock = Math.min(raceEnd, clock + (now - lastFrame) * raceSecondsPerMs * speedMult);
+        }
+        lastFrame = now;
+        render();
+        frameId = clock < raceEnd ? requestAnimationFrame(frame) : null;
+      }
+
+      function stopLoop() {
+        if (frameId !== null) cancelAnimationFrame(frameId);
+        frameId = null;
+        lastFrame = null;
+      }
+
       function startLoop(mult) {
-        if (timer) clearInterval(timer);
-        if (mult === 0 || lapIdx >= laps.length - 1) return;
-        timer = setInterval(stepFrame, Math.max(30, Math.round(160 / mult)));
+        stopLoop();
+        speedMult = mult;
+        if (mult === 0 || clock >= raceEnd) return;
+        frameId = requestAnimationFrame(frame);
       }
 
       document.querySelectorAll('.speed-btn').forEach(btn => {
@@ -573,18 +597,16 @@
       });
 
       document.getElementById('btn-skip-finish').addEventListener('click', () => {
-        if (timer) clearInterval(timer);
-        lapIdx = laps.length - 1;
-        tick = 0;
-        updateLapUI(lapIdx);
-        moveDots();
+        stopLoop();
+        clock = raceEnd;
+        render();
       });
 
       document.getElementById('btn-go-results').addEventListener('click', () => goTo(10));
       document.getElementById('btn-finish-debrief').addEventListener('click', () => goTo(10));
 
       updateLapUI(0);
-      moveDots();
+      render();
       startLoop(1);
     })();
   </script>

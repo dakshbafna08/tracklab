@@ -191,8 +191,11 @@ create table if not exists public.simulation_results (
                       references public.strategies(id) on update cascade on delete cascade,
   model_id            uuid references public.models(id) on update cascade,  -- null = simple formula
   total_time_seconds  numeric not null,
+  optimal_time_seconds numeric,
   created_at          timestamptz not null default now()
 );
+
+alter table public.simulation_results add column if not exists optimal_time_seconds numeric;
 
 alter table public.simulation_results enable row level security;
 
@@ -202,6 +205,13 @@ create policy "Users can view results of their own strategies"
   to authenticated
   using (exists (select 1 from public.strategies s
                  where s.id = strategy_id and s.user_id = (select auth.uid())));
+
+drop policy if exists "Users can save results of their own strategies" on public.simulation_results;
+create policy "Users can save results of their own strategies"
+  on public.simulation_results for insert
+  to authenticated
+  with check (exists (select 1 from public.strategies s
+                      where s.id = strategy_id and s.user_id = (select auth.uid())));
 
 
 -- =========================================================================
