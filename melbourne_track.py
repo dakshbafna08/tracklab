@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-CSV_PATH = Path(__file__).with_name("Melbourne.csv")
+CSV_PATH = Path(__file__).parent / "data" / "tracks" / "Melbourne.csv"
 OUTPUT_PATH = Path(__file__).with_name("Melbourne_circuit.png")
 CSV_COLUMNS = ("x_m", "y_m", "w_tr_right_m", "w_tr_left_m")
 COORDINATE_COLUMNS = ("x_m", "y_m")

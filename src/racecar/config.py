@@ -4,7 +4,7 @@ import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO_ROOT / "configs"
-TRACKS_DIR = REPO_ROOT / "tracks"
+TRACKS_DIR = REPO_ROOT / "data" / "tracks"
 DATA_DIR = REPO_ROOT / "data"
 RESULTS_DIR = REPO_ROOT / "results"
 

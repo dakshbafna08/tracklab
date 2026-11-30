@@ -1,9 +1,11 @@
 __pycache__/
 *.pyc
 .venv/
+.idea/
 venv/
 *.egg-info/
-data
+data/raw/
+data/processed/
 src/racecar/training/models/
 src/racecar/training/checkpoints/
 src/racecar/training/runs/
