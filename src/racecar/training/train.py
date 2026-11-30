@@ -27,7 +27,7 @@ CHECKPOINT_EVERY = 25_000
 
 def main() -> None:
     track = load_track(TRACK)
-    car = load_car("car_calibrated")
+    car = load_car(f"calibrated/{TRACK}")
 
     checkpoints = CheckpointCallback(
         save_freq=CHECKPOINT_EVERY // N_ENVS,

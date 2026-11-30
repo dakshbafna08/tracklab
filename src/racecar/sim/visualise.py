@@ -26,7 +26,7 @@ STRIDE = 2
 CONDITIONS = {"compound": "SOFT", "tyre_age": 30, "fuel_kg": 50.0}
 
 track = load_track(TRACK)
-car_config = load_car("car_calibrated")
+car_config = load_car(f"calibrated/{TRACK}")
 env = make_env(track, car_config)
 car_env = env.unwrapped
 

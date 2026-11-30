@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from racecar.config import DATA_DIR
+from racecar.tracks import TRACKS
 
 SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
@@ -50,11 +51,20 @@ def fetch(endpoint, **params):
     cache_file.write_text(json.dumps(data))
     return data
 
-def race_session_key(year, country="Australia"):
-    sessions = fetch("sessions", year=year, country_name=country, session_name="Race")
-    if not sessions:
-        raise ValueError(f"No race found for {country} {year}")
-    return sessions[0]["session_key"]
+def find_race(year, track):
+    info = TRACKS[track]
+
+    def matches(session):
+        text = " ".join(str(session.get(k) or "") for k in ("circuit_short_name", "location")).lower()
+        return any(word in text for word in info["match"])
+
+    for params in ({"country_name": info["country"]}, {}):
+        races = [s for s in fetch("sessions", year=year, session_name="Race", **params)
+                 if matches(s) and not s.get("is_cancelled")]
+        if races:
+            return races[0]
+    return None
+
 
 def load_race(session_key):
     laps = pd.DataFrame(fetch("laps", session_key=session_key))
@@ -107,8 +117,8 @@ def mark_neutralised_laps(laps, race_control):
     return laps
 
 
-def race_laps(year, country="Australia"):
-    session_key = race_session_key(year, country)
+def race_laps(session):
+    session_key = session["session_key"]
     laps, stints, pits, race_control = load_race(session_key)
     laps = laps.dropna(subset=["lap_duration"])
     laps = attach_tyres(laps, stints)
@@ -120,7 +130,7 @@ def race_laps(year, country="Australia"):
                         & ~laps["neutralised"] & quick & laps["compound"].isin(DRY_COMPOUNDS)
                         & laps["tyre_age"].notna())
 
-    laps["year"] = year
+    laps["year"] = session["year"]
     laps["session_key"] = session_key
     laps["is_wet_race"] = stints["compound"].isin(["INTERMEDIATE", "WET"]).any()
     columns = ["year", "session_key", "driver_number", "lap_number", "lap_duration", "compound",
@@ -128,17 +138,12 @@ def race_laps(year, country="Australia"):
     return laps[columns].rename(columns={"lap_duration": "lap_time"}).sort_values(["driver_number", "lap_number"])
 
 
-def pit_lane_durations(year, country="Australia"):
-    pits = pd.DataFrame(fetch("pit", session_key=race_session_key(year, country)))
-    return pits["lane_duration"].dropna() if not pits.empty else pd.Series(dtype=float)
+def pit_lane_durations(session):
+    pits = pd.DataFrame(fetch("pit", session_key=session["session_key"]))
+    if pits.empty or "lane_duration" not in pits:
+        return pd.Series(dtype=float)
+    return pits["lane_duration"].dropna()
 
 
-def processed_path(year, country="Australia"):
-    return PROCESSED_DIR / f"{country.lower()}_{year}_laps.csv"
-
-
-def load_processed(year, country="Australia"):
-    path = processed_path(year, country)
-    if not path.exists():
-        raise FileNotFoundError(f"{path} not found - run scripts/fetch_openf1.py first")
-    return pd.read_csv(path)
+def processed_path(track, year):
+    return PROCESSED_DIR / f"{track.lower()}_{year}_laps.csv"

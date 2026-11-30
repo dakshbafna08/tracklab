@@ -11,7 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from racecar.race.strategy import TRACKS, load_simulator
+from racecar.race.strategy import load_simulator
+from racecar.tracks import track_key
 
 try:
     import fastf1
@@ -476,44 +477,40 @@ def race_data(year: int = Query(..., ge=2018, le=2023), event: str = Query(...))
     }
 
 @lru_cache(maxsize=None)
-def get_simulator(track_id: str):
-    return load_simulator(track_id)
+def get_simulator(key: str):
+    return load_simulator(key)
+
+
+def simulator_for(track: str):
+    try:
+        key = track_key(track)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        return get_simulator(key)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=f"Strategy data not built yet: {e}")
 
 
 @app.get("/api/strategy")
 def strategy(
-    track: str = Query("MELBOURNE"),
+    track: str = Query("Melbourne"),
     stint1: str = Query(...),
     stint2: str = Query(...),
     pit_lap: int = Query(...),
 ):
-    track_id = track.upper()
-    if track_id not in TRACKS:
-        raise HTTPException(status_code=404, detail=f"Unknown track {track}. Available: {', '.join(TRACKS)}")
+    sim = simulator_for(track)
     try:
-        sim = get_simulator(track_id)
         result = sim.evaluate(stint1.upper(), stint2.upper(), pit_lap)
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=503, detail=f"Strategy data not built yet: {e}")
     except (ValueError, KeyError) as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return {"track": track_id, "total_laps": sim.total_laps, "pit_loss": round(sim.pit_loss, 2),
+    return {"track": sim.track_id, "total_laps": sim.total_laps, "pit_loss": round(sim.pit_loss, 2),
             "data_source": "LAPSIM_CALIBRATED", **result}
-
-
-def simulator_for(track: str):
-    track_id = track.upper()
-    if track_id not in TRACKS:
-        raise HTTPException(status_code=404, detail=f"Unknown track {track}. Available: {', '.join(TRACKS)}")
-    try:
-        return get_simulator(track_id)
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=503, detail=f"Strategy data not built yet: {e}")
 
 
 @app.get("/api/race")
 def race(
-    track: str = Query("MELBOURNE"),
+    track: str = Query("Melbourne"),
     stint1: str = Query(...),
     stint2: str = Query(...),
     pit_lap: int = Query(...),

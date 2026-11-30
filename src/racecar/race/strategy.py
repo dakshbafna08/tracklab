@@ -3,13 +3,13 @@ import json
 import numpy as np
 
 from racecar.config import RESULTS_DIR, load_car, load_track
+from racecar.tracks import track_key
 from racecar.sim.lapsim import lap_time, speed_profile, track_geometry
 
 FUEL_STEP_KG = 10.0
 MIN_STINT_LAPS = 3
 VIEW_PADDING_M = 40.0
 
-TRACKS = {"MELBOURNE": {"track": "Melbourne", "country": "Australia", "year": 2024}}
 
 class RaceSimulator:
     def __init__(self, track_name, car, total_laps, pit_loss, track_id=None):
@@ -165,7 +165,7 @@ class RaceSimulator:
             "gap": round(total - best["total_time"], 3),
         }
 
-def load_simulator(track_id, car_name="car_calibrated"):
-    info = TRACKS[track_id]
-    stats = json.loads((RESULTS_DIR / f"{info['country'].lower()}_{info['year']}_track.json").read_text())
-    return RaceSimulator(info["track"], load_car(car_name), stats["total_laps"], stats["pit_loss"], track_id)
+def load_simulator(track):
+    key = track_key(track)
+    stats = json.loads((RESULTS_DIR / "tracks" / f"{key}.json").read_text())
+    return RaceSimulator(key, load_car(f"calibrated/{key}"), stats["total_laps"], stats["pit_loss"], key)
