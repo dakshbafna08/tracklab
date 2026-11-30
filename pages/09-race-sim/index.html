@@ -275,7 +275,7 @@
         userSim = backend.user;
         optResult = backend.optimal;
         dataSource = 'LAPSIM_CALIBRATED';
-        pill.textContent = 'LAPSIM CALIBRATED (OPENF1 2024)';
+        pill.textContent = `LAPSIM CALIBRATED (OPENF1 ${backend.index.dataYear})`;
         pill.className = greenPill;
       } else {
         const f1Ctx = await TrackLabSim.fetchFastF1Context(trackKey);

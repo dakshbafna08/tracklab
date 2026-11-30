@@ -333,30 +333,40 @@ const TrackLabSim = (() => {
     }
   }
 
-  async function fetchBackend(path) {
+  const RACES_BASE = '/results/races';
+
+  async function fetchJSON(path) {
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
-      const res = await fetch(`${API_BASE}${path}`, { signal: controller.signal });
-      clearTimeout(timeout);
+      const res = await fetch(path);
       return res.ok ? await res.json() : null;
     } catch {
       return null;
     }
   }
 
-  function fetchRace(strategy) {
-    const params = new URLSearchParams({
-      track: strategy.trackKey,
-      stint1: strategy.stint1,
-      stint2: strategy.stint2,
-      pit_lap: strategy.pitLap
-    });
-    return fetchBackend(`/api/race?${params}`);
+  function fetchRaceIndex(trackKey) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/index.json`);
+  }
+
+  function fetchStrategy(trackKey, stint1, stint2, pitLap) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/${stint1}_${stint2}_${pitLap}.json`);
+  }
+
+  async function fetchRace(strategy) {
+    const index = await fetchRaceIndex(strategy.trackKey);
+    if (!index) return null;
+    const best = index.optimal;
+    const [user, optimal] = await Promise.all([
+      fetchStrategy(strategy.trackKey, strategy.stint1.toUpperCase(), strategy.stint2.toUpperCase(), strategy.pitLap),
+      fetchStrategy(strategy.trackKey, best.stint1, best.stint2, best.pitLap)
+    ]);
+    if (!user || !optimal) return null;
+    const optStrategy = { trackKey: strategy.trackKey, stint1: best.stint1, stint2: best.stint2, pitLap: best.pitLap };
+    return { index, user, optimal: { ...optimal, ...optStrategy, strategy: optStrategy } };
   }
 
   function fetchTrackView(trackKey) {
-    return fetchBackend(`/api/track/${encodeURIComponent(trackKey)}`);
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/track.json`);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
