@@ -35,7 +35,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  padding-bottom: 5.5rem; /* clearance for floating bottom progress dock */
+  padding-bottom: 92px; /* clearance for fixed bottom F1 car progress dock */
 }
 
 body.no-dock {
@@ -123,102 +123,323 @@ body.no-dock {
 }
 
 /* =========================================================================
-   BOTTOM FLOATING PROGRESS DOCK (Apple Pill Style)
+   BOTTOM F1 CAR PROGRESS DOCK — Photoreal F1 Car + Pit Assembly Tracker
    ========================================================================= */
 .progress-dock {
   position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 0;
+  left: 0;
+  right: 0;
   z-index: 60;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.9rem;
-  border-radius: 9999px;
-  background: rgba(17, 17, 20, 0.85);
+  align-items: stretch;
+  background: linear-gradient(to top, rgba(6, 7, 10, 0.98), rgba(14, 15, 20, 0.95));
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-  max-width: calc(100vw - 24px);
-  overflow-x: auto;
-  scrollbar-width: none;
-  animation: dockSlideUp 0.6s var(--apple-ease) both;
-}
-
-.progress-dock::-webkit-scrollbar {
-  display: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.75);
+  animation: dockSlideUp 0.5s var(--apple-ease) both;
+  height: 82px;
 }
 
 @keyframes dockSlideUp {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 24px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  from { opacity: 0; transform: translateY(100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Photoreal Car Pit Bay (Left Side) --- */
+.dock-car-scene {
+  position: relative;
+  width: 250px;
+  min-width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(ellipse at 50% 85%, rgba(225, 6, 0, 0.08), transparent 70%);
+}
+
+/* Viewport cropping the 16:9 studio photo tightly around the car */
+.dock-car-stage {
+  position: relative;
+  width: 232px;
+  height: 76px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Shared 16:9 coordinate wrapper so photo and SVG overlay stay pixel-locked */
+.dock-car-rig {
+  position: relative;
+  width: 228px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+  transition: transform 0.45s var(--apple-ease);
+}
+
+.dock-car-rig.is-jacked {
+  transform: translateY(-4px);
+}
+
+.dock-car-rig.is-drive-off {
+  animation: dockCarDriveOff 1.4s cubic-bezier(0.35, 0, 0.85, 0.6) forwards;
+}
+
+@keyframes dockCarDriveOff {
+  0%   { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(260px); opacity: 0; }
+}
+
+.dock-car-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: lighten;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dock-car-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dock-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.dock-wheel-install {
+  animation: dockWheelInstall 0.75s cubic-bezier(0.15, 0.85, 0.25, 1) both;
+}
+
+@keyframes dockWheelInstall {
+  0%   { opacity: 0; transform: translateY(-90px) rotate(-45deg) scale(0.75); }
+  70%  { opacity: 1; transform: translateY(6px) rotate(8deg) scale(1.04); }
+  100% { opacity: 1; transform: none; }
+}
+
+.dock-wheel-swap {
+  animation: dockWheelSwap 1.05s ease both;
+}
+
+@keyframes dockWheelSwap {
+  0%, 100% { opacity: 1; transform: none; }
+  28%      { opacity: 0.15; transform: translateX(-55px) scale(0.82); }
+  55%      { opacity: 0; transform: translateX(-75px) scale(0.72); }
+  82%      { opacity: 1; transform: translateX(8px) scale(1.04); }
+}
+
+.dock-nut-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dockNutSpin 0.55s ease-out 2;
+}
+
+@keyframes dockNutSpin {
+  to { transform: rotate(540deg); }
+}
+
+.dock-pit-red { animation: dockPitRed 1.5s infinite; }
+.dock-pit-green { animation: dockPitGreen 1.5s infinite; }
+
+@keyframes dockPitRed {
+  0%, 48%   { fill: #EF4444; filter: drop-shadow(0 0 12px #EF4444); }
+  49%, 100% { fill: #451216; filter: none; }
+}
+
+@keyframes dockPitGreen {
+  0%, 48%   { fill: #12361D; filter: none; }
+  49%, 100% { fill: #22C55E; filter: drop-shadow(0 0 12px #22C55E); }
+}
+
+.dock-wifi-arc {
+  animation: dockWifiPulse 1s alternate infinite;
+}
+
+@keyframes dockWifiPulse {
+  from { opacity: 0.25; }
+  to   { opacity: 1; }
+}
+
+/* --- Steps Track (Center) --- */
+.dock-steps-track {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  gap: 0;
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-steps-track::-webkit-scrollbar { display: none; }
+
+.dock-steps-track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 1.5rem;
+  right: 1.5rem;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-50%);
+  z-index: 0;
+}
+
+.dock-progress-fill {
+  position: absolute;
+  top: 50%;
+  left: 1.5rem;
+  height: 2px;
+  background: linear-gradient(90deg, var(--f1-red), var(--accent-green));
+  transform: translateY(-50%);
+  transition: width 0.5s var(--apple-ease);
+  z-index: 1;
+  border-radius: 9999px;
 }
 
 .dock-step {
-  display: inline-flex;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 9999px;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  transition: all 0.25s var(--apple-ease);
-  white-space: nowrap;
+  gap: 5px;
+  flex: 1;
+  min-width: 58px;
+  padding: 6px 2px;
   cursor: pointer;
-  border: 1px solid transparent;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  transition: color 0.25s ease;
 }
 
-.dock-step:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.06);
-}
+.dock-step:hover { color: var(--text-primary); }
 
 .dock-step-dot {
-  width: 7px;
-  height: 7px;
+  width: 11px;
+  height: 11px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 15, 20, 0.98);
   transition: all 0.3s var(--apple-ease);
   flex-shrink: 0;
 }
 
-.dock-step.is-done .dock-step-dot {
-  background: var(--accent-green);
+.dock-step-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 0.25s ease;
 }
 
-.dock-step.is-done {
+.dock-step.is-done .dock-step-dot {
+  background: var(--accent-green);
+  border-color: var(--accent-green);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.55);
+}
+
+.dock-step.is-done { color: var(--text-secondary); }
+.dock-step.is-done .dock-step-label { color: var(--text-secondary); }
+
+.dock-step.is-active .dock-step-dot {
+  width: 13px;
+  height: 13px;
+  background: var(--f1-red);
+  border-color: #FFFFFF;
+  box-shadow: 0 0 14px var(--f1-red-glow);
+  animation: activePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes activePulse {
+  0%, 100% { box-shadow: 0 0 8px var(--f1-red-glow); }
+  50%      { box-shadow: 0 0 18px var(--f1-red-glow); }
+}
+
+.dock-step.is-active { color: #FFFFFF; }
+.dock-step.is-active .dock-step-label { color: #FFFFFF; font-weight: 700; }
+
+.dock-step.is-locked { opacity: 0.32; cursor: not-allowed; pointer-events: none; }
+.dock-step.is-locked .dock-step-dot { border-style: dashed; }
+
+/* --- Counter & Status Chip (Far Right) --- */
+.dock-counter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 86px;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.dock-counter-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.dock-counter-num span {
+  color: var(--f1-red);
+}
+
+.dock-counter-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
-.dock-step.is-active {
-  background: rgba(225, 6, 0, 0.16);
-  border-color: rgba(225, 6, 0, 0.45);
-  color: #FFFFFF;
-  font-weight: 600;
+/* --- Responsive --- */
+@media (max-width: 900px) {
+  .dock-car-scene { width: 176px; min-width: 160px; }
+  .dock-car-stage { width: 164px; height: 64px; }
+  .dock-car-rig   { width: 160px; }
+  .dock-step-label { font-size: 8px; }
+  .dock-step { min-width: 46px; }
+  .progress-dock { height: 72px; }
 }
 
-.dock-step.is-active .dock-step-dot {
-  width: 8px;
-  height: 8px;
-  background: var(--f1-red);
-  box-shadow: 0 0 10px var(--f1-red);
+@media (max-width: 600px) {
+  .dock-car-scene { display: none; }
+  .dock-counter { min-width: 58px; padding: 0 0.65rem; }
+  .dock-step-label { display: none; }
+  .dock-step { min-width: 30px; }
+  .dock-step-dot { width: 11px; height: 11px; }
+  .progress-dock { height: 52px; }
 }
 
-.dock-divider {
-  width: 12px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.1);
-  flex-shrink: 0;
+@media (prefers-reduced-motion: reduce) {
+  .progress-dock, .dock-car-rig, .dock-wheel, .dock-step-dot, .dock-wifi-arc {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
+
+/* Legacy divider no longer used */
+.dock-divider { display: none; }
 
 /* =========================================================================
    SURFACES, CARDS & PANELS
@@ -539,48 +760,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .car-part-active {
   opacity: 1;
   filter: drop-shadow(0 0 8px rgba(225, 6, 0, 0.5));
-}
-
-.strategy-car-launch-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  background: radial-gradient(circle at 50% 50%, rgba(20, 20, 25, 0.98), #050507);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s ease;
-}
-
-.strategy-car-launch-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.launching-car-wrap {
-  animation: carDriveToCenter 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes carDriveToCenter {
-  0% {
-    transform: translateX(110vw) scale(0.75);
-    opacity: 0;
-  }
-  50% {
-    transform: translateX(0) scale(1.2);
-    opacity: 1;
-  }
-  80% {
-    transform: translateX(0) scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(-120vw) scale(1.35);
-    opacity: 0;
-  }
 }
 
 .guided-intro-modal {

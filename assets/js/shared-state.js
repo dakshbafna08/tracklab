@@ -548,6 +548,40 @@ document.addEventListener('DOMContentLoaded', () => {
   let state = getState();
   const currentScreen = getCurrentScreen();
 
+  // 0. Normalize Top Header Navigation across all standard pages
+  //    Keeps menu tabs identical everywhere & removes redundant Switch Driver / Sign Out
+  const existingHeader = document.querySelector('header.app-header');
+  if (existingHeader && currentScreen !== 9) {
+    const isSignedIn = Boolean(state.userId || (state.username && state.username !== 'Guest' && state.username !== 'Guest Driver'));
+    const driverLabel = state.username ? state.username : 'Guest';
+    const activeCls = (targetScreen) => currentScreen === targetScreen ? 'text-white font-semibold' : '';
+
+    existingHeader.innerHTML = `
+      <button type="button" data-goto="1" class="flex items-center gap-3 cursor-pointer hover:opacity-85 transition-opacity bg-transparent border-0 p-0 text-left">
+        <span class="f1-badge">F1</span>
+        <span class="header-title tracking-widest">TRACKLAB</span>
+      </button>
+      <div class="flex items-center gap-5">
+        <button type="button" data-goto="11" class="header-link ${activeCls(11)}">Dashboard</button>
+        <button type="button" data-goto="12" class="header-link ${activeCls(12)}">What is F1?</button>
+        <button type="button" data-goto="about" class="header-link ${activeCls(13)}">About</button>
+        <span class="hidden sm:inline-block mono text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300" id="header-driver-name">${driverLabel}</span>
+        ${isSignedIn
+          ? `<button type="button" id="header-auth-signout" class="header-link text-red-400 hover:text-red-300">Sign Out</button>`
+          : `<button type="button" data-goto="login" class="btn-ghost text-xs text-zinc-300 hover:text-white ${activeCls(0)}">Sign In</button>`
+        }
+      </div>
+    `;
+
+    const signOutBtn = document.getElementById('header-auth-signout');
+    if (signOutBtn) {
+      signOutBtn.addEventListener('click', async () => {
+        await TrackLabDB.signOut();
+        goTo('login');
+      });
+    }
+  }
+
   // 1. Page transition class
   const mainEl = document.querySelector('main');
   if (mainEl) mainEl.classList.add('page-enter');
@@ -589,51 +623,212 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 4. Inject Floating BOTTOM Progress Dock (Screens 2 to 10)
+  // 4. Inject Photoreal F1 Car Bottom Progress Dock (Screens 2 to 10)
   if (currentScreen >= 2 && currentScreen <= 10 && !document.querySelector('.progress-dock')) {
     const isGuideActive = !state.hasCompletedGuide || currentScreen === 2 || currentScreen === 4 || currentScreen === 6;
     const flow = isGuideActive ? FLOW_GUIDE : FLOW_STANDARD;
     const activeIdx = flow.findIndex(s => s.screen === currentScreen);
+    const totalSteps = flow.length;
+    const doneCount = activeIdx >= 0 ? activeIdx : 0;
+    const isSubpage = window.location.pathname.replace(/\\/g, '/').includes('/pages/');
+    const prefix = isSubpage ? '../../' : '';
+
+    const compoundStroke = {
+      'SOFT': '#E10600', 'MEDIUM': '#EAB308', 'HARD': '#F4F4F5',
+      'INTERMEDIATE': '#22C55E', 'WET': '#3B82F6'
+    };
+
+    const renderDockCar = (liveState, animateMode = '') => {
+      const hasTires = Boolean(liveState.tiresLocked) || currentScreen >= 5;
+      const showMounts = currentScreen === 4 || !hasTires;
+      const showRoad = currentScreen >= 3;
+      const showPitCrew = currentScreen === 6 || currentScreen === 7;
+      const isJacked = !hasTires || currentScreen === 6;
+      const showPitLight = currentScreen === 7;
+      const showGrid = currentScreen === 8;
+      const showWifi = currentScreen === 9;
+      const showFinish = currentScreen === 10;
+
+      const rearColor = compoundStroke[(liveState.stint1 || 'SOFT').toUpperCase()] || '#E10600';
+      const frontColor = compoundStroke[(liveState.stint2 || 'HARD').toUpperCase()] || '#F4F4F5';
+
+      const wheelAnimClass = animateMode === 'install'
+        ? 'dock-wheel-install'
+        : (animateMode === 'swap' ? 'dock-wheel-swap' : '');
+      const nutAnimClass = animateMode === 'swap' ? 'dock-nut-spin' : '';
+
+      const makeWheel = (cx, cy, r, color, idPrefix) => `
+        <g class="dock-wheel ${wheelAnimClass}" id="${idPrefix}" transform="translate(${cx} ${cy})">
+          <circle r="${r}" fill="#0B0C10"/>
+          <circle r="${r - 6}" fill="#171920" stroke="#2D303A" stroke-width="8"/>
+          <circle r="${r - 22}" fill="none" stroke="${color}" stroke-width="8"/>
+          <circle r="${r - 38}" fill="#1E2028" stroke="#525665" stroke-width="4"/>
+          <path d="M-${r - 44} 0 H${r - 44} M0 -${r - 44} V${r - 44} M-${Math.round((r - 44) * 0.7)} -${Math.round((r - 44) * 0.7)} L${Math.round((r - 44) * 0.7)} ${Math.round((r - 44) * 0.7)} M-${Math.round((r - 44) * 0.7)} ${Math.round((r - 44) * 0.7)} L${Math.round((r - 44) * 0.7)} -${Math.round((r - 44) * 0.7)}" stroke="#717687" stroke-width="8" stroke-linecap="round"/>
+          <g class="${nutAnimClass}">
+            <circle r="16" fill="#D4D4D8" stroke="#18181B" stroke-width="5"/>
+            <circle r="5" fill="${color}"/>
+          </g>
+        </g>
+      `;
+
+      const statusText = !hasTires
+        ? (currentScreen === 4 ? 'MOUNTS READY' : 'ON JACKS')
+        : (showPitCrew ? (currentScreen === 7 ? `BOX LAP ${liveState.pitLap || 28}` : 'PIT STOP')
+        : (showGrid ? 'ON GRID'
+        : (showWifi ? 'LIVE TELEM'
+        : (showFinish ? 'FINISH' : `${liveState.stint1 || 'SOFT'} → ${liveState.stint2 || 'HARD'}`))));
+
+      const sceneEl = document.getElementById('dock-car-scene');
+      if (sceneEl) {
+        sceneEl.innerHTML = `
+          <div class="dock-car-stage">
+            <div class="dock-car-rig ${isJacked ? 'is-jacked' : ''}">
+              <img src="${prefix}assets/images/f1-side-profile.jpg" alt="Formula 1 car strategy assembly" class="dock-car-photo" draggable="false">
+              <svg class="dock-car-overlay" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg">
+                <!-- Track surface line -->
+                ${showRoad ? '<line x1="60" y1="610" x2="1540" y2="610" stroke="rgba(255,255,255,0.28)" stroke-width="5"/>' : ''}
+
+                <!-- Black out wheels when tires are not yet mounted so car looks wheel-less -->
+                ${!hasTires ? `
+                  <circle cx="281" cy="500" r="112" fill="#09090B"/>
+                  <circle cx="1226" cy="502" r="110" fill="#09090B"/>
+                  <!-- Exposed brake discs / hubs -->
+                  <circle cx="281" cy="500" r="42" fill="#18181B" stroke="#3F3F46" stroke-width="5"/>
+                  <circle cx="281" cy="500" r="14" fill="#71717A"/>
+                  <circle cx="1226" cy="502" r="40" fill="#18181B" stroke="#3F3F46" stroke-width="5"/>
+                  <circle cx="1226" cy="502" r="14" fill="#71717A"/>
+                ` : ''}
+
+                <!-- Dashed target rings for empty tire mounts -->
+                ${showMounts && !hasTires ? `
+                  <circle cx="281" cy="500" r="106" fill="none" stroke="#F4F4F5" stroke-width="7" stroke-dasharray="24 16" opacity="0.75"/>
+                  <circle cx="1226" cy="502" r="104" fill="none" stroke="#F4F4F5" stroke-width="7" stroke-dasharray="24 16" opacity="0.75"/>
+                ` : ''}
+
+                <!-- Front & rear pit jacks when car is raised -->
+                ${isJacked ? `
+                  <!-- Rear jack stand -->
+                  <path d="M 175 612 L 195 570 L 235 570" fill="none" stroke="#E10600" stroke-width="10" stroke-linecap="round"/>
+                  <line x1="150" y1="612" x2="215" y2="612" stroke="#D4D4D8" stroke-width="10" stroke-linecap="round"/>
+                  <!-- Front quick-lift jack -->
+                  <path d="M 1495 582 L 1545 582 L 1575 430" fill="none" stroke="#E10600" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="1540" cy="602" r="12" fill="#D4D4D8"/>
+                ` : ''}
+
+                <!-- Mounted Pirelli compound tires -->
+                ${hasTires ? `
+                  ${makeWheel(281, 500, 108, rearColor, 'dock-rear-wheel')}
+                  ${makeWheel(1226, 502, 106, frontColor, 'dock-front-wheel')}
+                ` : ''}
+
+                <!-- Pit crew mechanic silhouettes with wheel gun & front jack man -->
+                ${showPitCrew ? `
+                  <!-- Front jack mechanic -->
+                  <g transform="translate(1545 350)" opacity="0.95">
+                    <circle cx="18" cy="24" r="20" fill="#E10600" stroke="#FFFFFF" stroke-width="4"/>
+                    <rect x="6" y="18" width="16" height="9" rx="3" fill="#09090B"/>
+                    <path d="M 0 52 C 0 42, 36 42, 36 52 L 42 155 L 26 245 L 8 245 L 14 155 L -4 155 Z" fill="#18181B" stroke="#E10600" stroke-width="4"/>
+                  </g>
+                  <!-- Wheel-gunner by front wheel -->
+                  <g transform="translate(1155 375)" opacity="0.92">
+                    <circle cx="20" cy="20" r="18" fill="#18181B" stroke="#F4F4F5" stroke-width="4"/>
+                    <rect x="20" y="15" width="14" height="7" rx="2" fill="#E10600"/>
+                    <path d="M 4 44 L 38 44 L 46 115 L 68 128 L 62 140 L 32 128 L 28 210 L 8 210 L 12 120 Z" fill="#27272A" stroke="#71717A" stroke-width="4"/>
+                  </g>
+                ` : ''}
+
+                <!-- Pit gantry stoplight (red/green) -->
+                ${showPitLight ? `
+                  <g transform="translate(1430 165)">
+                    <line x1="35" y1="150" x2="35" y2="445" stroke="#52525B" stroke-width="10"/>
+                    <rect x="0" y="0" width="70" height="165" rx="18" fill="#111217" stroke="#52525B" stroke-width="6"/>
+                    <circle class="dock-pit-red" cx="35" cy="48" r="22" fill="#EF4444"/>
+                    <circle class="dock-pit-green" cx="35" cy="116" r="22" fill="#12361D"/>
+                  </g>
+                ` : ''}
+
+                <!-- Starting Grid markers -->
+                ${showGrid ? `
+                  <path d="M 160 610 V 525 M 1365 610 V 525" stroke="#FFFFFF" stroke-width="12" stroke-linecap="square"/>
+                ` : ''}
+
+                <!-- Live Telemetry wireless icon -->
+                ${showWifi ? `
+                  <g transform="translate(715 215)" fill="none" stroke="#E10600" stroke-width="12" stroke-linecap="round">
+                    <path class="dock-wifi-arc" d="M -60 0 Q 0 -54 60 0"/>
+                    <path class="dock-wifi-arc" style="animation-delay:0.2s" d="M -38 26 Q 0 -10 38 26"/>
+                    <circle cx="0" cy="52" r="9" fill="#E10600" stroke="none"/>
+                  </g>
+                ` : ''}
+
+                <!-- Checkered finish marker -->
+                ${showFinish ? `
+                  <g transform="translate(1430 330)">
+                    <line x1="0" y1="280" x2="0" y2="0" stroke="#D4D4D8" stroke-width="8"/>
+                    <rect x="4" y="0" width="110" height="64" fill="#FFFFFF"/>
+                    <rect x="4" y="0" width="27" height="32" fill="#09090B"/>
+                    <rect x="59" y="0" width="27" height="32" fill="#09090B"/>
+                    <rect x="31" y="32" width="28" height="32" fill="#09090B"/>
+                    <rect x="86" y="32" width="28" height="32" fill="#09090B"/>
+                  </g>
+                ` : ''}
+              </svg>
+            </div>
+          </div>
+        `;
+      }
+
+      const labelEl = document.getElementById('dock-car-status-label');
+      if (labelEl) labelEl.textContent = statusText;
+    };
+
+    // Build step buttons
+    const stepsHTML = flow.map((step, idx) => {
+      const isActive = step.screen === currentScreen;
+      const isDone = activeIdx !== -1 && idx < activeIdx;
+      const isLocked = activeIdx !== -1 && idx > activeIdx;
+      const cls = isActive ? 'is-active' : (isDone ? 'is-done' : 'is-locked');
+      const title = isLocked ? `Complete step ${activeIdx + 1} first` : `Go to ${step.label}`;
+      return `
+        <button type="button" ${isLocked ? 'disabled' : `data-dock-target="${step.screen}"`}
+                class="dock-step ${cls}" title="${title}">
+          <span class="dock-step-dot"></span>
+          <span class="dock-step-label">${step.label}</span>
+        </button>`;
+    }).join('');
+
+    const progressPct = totalSteps > 1 ? ((doneCount / (totalSteps - 1)) * 100).toFixed(1) : 0;
 
     const dock = document.createElement('nav');
     dock.className = 'progress-dock';
     dock.setAttribute('aria-label', 'Race Strategy Progress');
+    dock.innerHTML = `
+      <div class="dock-car-scene" id="dock-car-scene"></div>
+      <div class="dock-steps-track">
+        <div class="dock-progress-fill" style="width: ${progressPct}%"></div>
+        ${stepsHTML}
+      </div>
+      <div class="dock-counter">
+        <span class="dock-counter-num"><span>${String(doneCount + 1).padStart(2, '0')}</span>/${String(totalSteps).padStart(2, '0')}</span>
+        <span class="dock-counter-label" id="dock-car-status-label">READY</span>
+      </div>`;
 
-    const stepsMarkup = flow.map((step, idx) => {
-      const isActive = step.screen === currentScreen;
-      const isDone = activeIdx !== -1 && idx < activeIdx;
-      const isLocked = activeIdx !== -1 && idx > activeIdx;
-      const cls = isActive ? 'is-active' : (isDone ? 'is-done' : 'is-locked opacity-35 cursor-not-allowed pointer-events-none');
-      const title = isLocked ? `Locked — Complete step ${activeIdx + 1} first` : `Jump to ${step.label}`;
-      return `
-        <button type="button" ${isLocked ? 'disabled' : `data-dock-target="${step.screen}"`} class="dock-step ${cls}" title="${title}">
-          <span class="dock-step-dot"></span>
-          <span class="${isActive ? 'inline' : 'hidden md:inline'}">${step.label}</span>
-          ${isLocked ? '<span class="text-[9px] opacity-70 ml-0.5">🔒</span>' : ''}
-        </button>
-      `;
-    }).join('<span class="dock-divider"></span>');
-
-    const guideChip = `
-      <span class="dock-divider"></span>
-      <button type="button" id="dock-guide-toggle" class="dock-step mono text-[10px] uppercase tracking-wider ${currentScreen === 2 ? 'is-active' : ''}" title="View Strategy Guide & Lessons">
-        📘 Guide
-      </button>
-    `;
-
-    dock.innerHTML = stepsMarkup + guideChip;
     document.body.appendChild(dock);
 
+    // Initial render with stage-appropriate animation
+    const initialAnim = currentScreen === 5 ? 'install' : (currentScreen === 6 ? 'swap' : '');
+    renderDockCar(state, initialAnim);
+
+    // Live updates when compounds or pit lap change on Steps 5 & 7
+    document.addEventListener('tracklab:tiresChanged', (e) => {
+      renderDockCar(e.detail || getState(), 'install');
+    });
+    window.updateDockCar = (mode = '') => renderDockCar(getState(), mode);
+
+    // Wire up clickable steps
     dock.querySelectorAll('[data-dock-target]').forEach(btn => {
       btn.addEventListener('click', () => goTo(Number(btn.dataset.dockTarget)));
     });
-
-    const guideBtn = document.getElementById('dock-guide-toggle');
-    if (guideBtn) {
-      guideBtn.addEventListener('click', () => {
-        goTo(2);
-      });
-    }
   } else if (currentScreen <= 1 || currentScreen >= 11) {
     document.body.classList.add('no-dock');
   }
@@ -854,46 +1049,6 @@ function renderStrategyCarTracker(containerEl, currentStep = 1) {
   }
 }
 
-/**
- * Drive across screen animation when strategy is fully locked
- */
-function triggerStrategyLockAndLaunch(onComplete) {
-  let overlay = document.getElementById('strategy-launch-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'strategy-launch-overlay';
-    overlay.className = 'strategy-car-launch-overlay';
-    overlay.innerHTML = `
-      <div class="text-center space-y-6">
-        <span class="f1-badge text-xs">TELEMETRY SYNCHRONIZED</span>
-        <h2 class="text-4xl sm:text-6xl font-black text-white tracking-tight">STRATEGY LOCKED IN</h2>
-        <p class="text-zinc-400 text-sm mono">Deploying Car to the Starting Grid...</p>
-        <div class="launching-car-wrap my-8">
-          <svg class="w-72 sm:w-96 h-auto" viewBox="0 0 320 80" fill="none">
-            <rect x="20" y="10" width="16" height="42" rx="3" fill="#E10600" stroke="#FFFFFF" stroke-width="2"/>
-            <path d="M 36 28 L 85 46 L 85 58 L 30 58 Z" fill="#18181B"/>
-            <path d="M 85 52 L 130 25 C 145 22, 175 22, 190 32 L 245 48 L 290 56 L 290 62 L 75 62 Z" fill="#09090B" stroke="#E10600" stroke-width="3"/>
-            <path d="M 145 25 C 160 22, 175 24, 185 30 L 175 38 C 165 34, 155 33, 145 35 Z" fill="#22C55E"/>
-            <path d="M 285 55 L 315 58 L 315 65 L 275 65 Z" fill="#E10600"/>
-            <circle cx="70" cy="58" r="16" fill="#18181B" stroke="#FFFFFF" stroke-width="5"/>
-            <circle cx="265" cy="58" r="15" fill="#18181B" stroke="#E10600" stroke-width="5"/>
-          </svg>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-  }
-
-  overlay.classList.add('active');
-  setTimeout(() => {
-    if (typeof onComplete === 'function') {
-      onComplete();
-    } else {
-      goTo(8);
-    }
-  }, 1300);
-}
-
 if (typeof window !== 'undefined') {
   window.getState = getState;
   window.saveState = saveState;
@@ -903,5 +1058,4 @@ if (typeof window !== 'undefined') {
   window.getCurrentScreen = getCurrentScreen;
   window.TrackLabDB = TrackLabDB;
   window.renderStrategyCarTracker = renderStrategyCarTracker;
-  window.triggerStrategyLockAndLaunch = triggerStrategyLockAndLaunch;
 }

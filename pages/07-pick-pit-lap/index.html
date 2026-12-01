@@ -324,19 +324,13 @@
         renderStrategyCarTracker('car-tracker-slot', 3);
       });
 
-      // Lock In Strategy & Animate Car to Screen 8
+      // Lock In Strategy & proceed to Grid using standard site transition
       const btnLock = document.getElementById('btn-lock-strategy');
       btnLock.addEventListener('click', () => {
         const pitLap = parseInt(slider.value, 10);
         saveState({ pitLap, pitLocked: true });
-
-        // Update car tracker view immediately
         renderStrategyCarTracker('car-tracker-slot', 3);
-
-        // Drive car across screen into center, then navigate to Screen 8
-        triggerStrategyLockAndLaunch(() => {
-          goTo(8);
-        });
+        goTo(8);
       });
     });
   </script>
