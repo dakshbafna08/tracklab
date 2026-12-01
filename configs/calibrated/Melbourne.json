@@ -1,0 +1,19 @@
+{
+  "car_mass_kg": 600,
+  "power_w": 750000,
+  "drag_coeff": 0.9,
+  "downforce_coeff": 3,
+  "fuel_start_kg": 100,
+  "fuel_burn_kg_per_lap": 1.7,
+  "max_tyre_age_laps": 40,
+  "compounds": {
+    "MEDIUM": {
+      "mu": 1.5,
+      "wear_per_lap": 0.00214
+    },
+    "HARD": {
+      "mu": 1.5,
+      "wear_per_lap": 0.00161
+    }
+  }
+}

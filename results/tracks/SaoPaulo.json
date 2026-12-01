@@ -1,0 +1,56 @@
+{
+  "key": "SaoPaulo",
+  "name": "Sao Paulo",
+  "years": [
+    2023,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9205,
+      "wet": false,
+      "lane_duration_median": 23.9
+    },
+    {
+      "year": 2024,
+      "session_key": 9636,
+      "wet": true,
+      "lane_duration_median": 58.984
+    },
+    {
+      "year": 2025,
+      "session_key": 9869,
+      "wet": false,
+      "lane_duration_median": 23.49
+    }
+  ],
+  "total_laps": 71,
+  "pit_loss": 22.227999999999994,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.05156732893271004,
+      "HARD": 0.9460100924362487
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.05532882523787852,
+      "MEDIUM": 0.05660995700730456,
+      "HARD": 0.017434940263566217
+    },
+    "fuel_effect_per_lap": -0.037299837343723094,
+    "clean_laps": {
+      "SOFT": 823,
+      "MEDIUM": 1151,
+      "HARD": 48
+    },
+    "residual_std": 0.5481667938630141
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0473,
+    "data_fuel_effect_per_lap": -0.0373
+  },
+  "generatedAt": "2026-12-01T01:15:08+00:00"
+}

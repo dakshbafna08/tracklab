@@ -1,0 +1,57 @@
+{
+  "key": "Suzuka",
+  "name": "Suzuka",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9173,
+      "wet": false,
+      "lane_duration_median": 24.0
+    },
+    {
+      "year": 2024,
+      "session_key": 9496,
+      "wet": false,
+      "lane_duration_median": 23.9
+    },
+    {
+      "year": 2025,
+      "session_key": 10006,
+      "wet": false,
+      "lane_duration_median": 23.515
+    }
+  ],
+  "total_laps": 53,
+  "pit_loss": 23.59299999999999,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.34574086856809494,
+      "HARD": 0.06611216194482639
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.10793472735893772,
+      "MEDIUM": 0.07347773415389286,
+      "HARD": 0.06941886997165153
+    },
+    "fuel_effect_per_lap": -0.08039695084105991,
+    "clean_laps": {
+      "SOFT": 169,
+      "MEDIUM": 876,
+      "HARD": 1436
+    },
+    "residual_std": 0.6294683885491076
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0793,
+    "data_fuel_effect_per_lap": -0.0804
+  },
+  "generatedAt": "2026-12-01T01:13:12+00:00"
+}

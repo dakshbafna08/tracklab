@@ -47,11 +47,11 @@
         <div id="stat-races-count" class="text-3xl font-bold text-white mt-2">0</div>
       </div>
       <div class="panel p-6">
-        <span class="text-[10px] uppercase text-zinc-500 block">Optimal / Near-Optimal</span>
+        <span class="text-[10px] uppercase text-zinc-500 block">Beat / Within 3s of Agent</span>
         <div id="stat-optimal-rate" class="text-3xl font-bold text-[#22C55E] mt-2">—</div>
       </div>
       <div class="panel p-6">
-        <span class="text-[10px] uppercase text-zinc-500 block">Best Gap to Model</span>
+        <span class="text-[10px] uppercase text-zinc-500 block">Best Gap to Agent</span>
         <div id="stat-best-gap" class="text-3xl font-bold text-white mt-2">—</div>
       </div>
       <div class="panel p-6">
@@ -84,7 +84,7 @@
               <th class="py-3 px-3">Circuit</th>
               <th class="py-3 px-3">Strategy</th>
               <th class="py-3 px-3">Your Time</th>
-              <th class="py-3 px-3">Gap vs Optimal</th>
+              <th class="py-3 px-3">Gap vs Agent</th>
               <th class="py-3 px-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -164,7 +164,7 @@
           const nearOpt = withGap.filter(r => r.gap < 3.0).length;
           document.getElementById('stat-optimal-rate').textContent = `${Math.round((nearOpt / withGap.length) * 100)}%`;
           const minGap = Math.min(...withGap.map(r => r.gap));
-          document.getElementById('stat-best-gap').textContent = minGap <= 0.15 ? 'OPTIMAL' : fmtGap(minGap);
+          document.getElementById('stat-best-gap').textContent = fmtGap(minGap);
         } else {
           document.getElementById('stat-optimal-rate').textContent = '—';
           document.getElementById('stat-best-gap').textContent = '—';
@@ -174,8 +174,8 @@
         tbody.innerHTML = races.map((r, idx) => {
           let gapText = '—', gapCls = 'text-zinc-500';
           if (r.gap != null) {
-            const isOpt = r.gap <= 0.15;
-            gapText = isOpt ? 'OPTIMAL' : fmtGap(r.gap);
+            const isOpt = r.gap <= 0;
+            gapText = fmtGap(r.gap);
             gapCls = isOpt ? 'text-[#22C55E]' : (r.gap < 6 ? 'text-amber-400' : 'text-[#E10600]');
           }
           return `

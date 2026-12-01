@@ -1,0 +1,56 @@
+{
+  "key": "Monza",
+  "name": "Monza",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9157,
+      "wet": false,
+      "lane_duration_median": 24.5
+    },
+    {
+      "year": 2024,
+      "session_key": 9590,
+      "wet": false,
+      "lane_duration_median": 24.65
+    },
+    {
+      "year": 2025,
+      "session_key": 9912,
+      "wet": false,
+      "lane_duration_median": 24.916
+    }
+  ],
+  "total_laps": 53,
+  "pit_loss": 25.515999999999963,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "HARD": -0.12674367735988556
+    },
+    "seconds_lost_per_lap": {
+      "MEDIUM": 0.025155245159796058,
+      "HARD": 0.03537114985159584
+    },
+    "fuel_effect_per_lap": -0.051101951418100366,
+    "clean_laps": {
+      "MEDIUM": 1043,
+      "HARD": 1650
+    },
+    "residual_std": 0.5627301264918164
+  },
+  "calibration_notes": [
+    "data has HARD faster than MEDIUM by 0.13s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0409,
+    "data_fuel_effect_per_lap": -0.0511
+  },
+  "generatedAt": "2026-12-01T01:12:35+00:00"
+}

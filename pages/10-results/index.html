@@ -47,7 +47,7 @@
           </div>
 
           <div class="sub-box p-6 mono text-right min-w-[240px]">
-            <span class="text-[10px] uppercase text-zinc-400 font-semibold block">Time vs. Optimal</span>
+            <span class="text-[10px] uppercase text-zinc-400 font-semibold block">Time vs. Agent</span>
             <div id="big-delta-value" class="text-4xl font-bold text-white mt-1">—</div>
             <span id="verdict-badge" class="inline-block mt-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-zinc-200">—</span>
           </div>
@@ -64,7 +64,7 @@
         <div class="space-y-6 mono text-xs">
           <div class="sub-box p-5">
             <div class="flex justify-between items-center mb-3">
-              <span class="font-semibold text-[#A855F7]">OPTIMAL BENCHMARK</span>
+              <span class="font-semibold text-[#A855F7]">STRATEGY AGENT</span>
               <span id="opt-time-label" class="text-white font-bold text-sm">—</span>
             </div>
             <div id="opt-stint-desc" class="text-zinc-400 mb-3">—</div>
@@ -95,7 +95,7 @@
           <h3 class="text-lg font-bold text-white mb-2">Session Breakdown</h3>
           <div class="flex justify-end gap-6 mono text-[10px] text-zinc-500 mb-2">
             <span class="text-white">YOU</span>
-            <span class="text-[#A855F7]">OPTIMAL</span>
+            <span class="text-[#A855F7]">AGENT</span>
           </div>
           <div id="metrics-rows" class="mono text-xs divide-y divide-white/10"></div>
         </section>
@@ -103,8 +103,8 @@
         <section class="panel p-7 animate-on-scroll slide-right flex flex-col justify-between">
           <div>
             <span class="section-tag">Cumulative Gap Trace</span>
-            <h3 class="text-lg font-bold text-white mb-2">Gap Progression (You vs Optimal)</h3>
-            <p class="mono text-[11px] text-zinc-500 mb-4">Red bars above the line = time lost to optimal. Green below = ahead.</p>
+            <h3 class="text-lg font-bold text-white mb-2">Gap Progression (You vs Agent)</h3>
+            <p class="mono text-[11px] text-zinc-500 mb-4">Red bars above the line = time lost to the agent. Green below = ahead.</p>
             <canvas id="deltaCanvas" width="480" height="190" class="w-full h-[190px] bg-black/40 rounded-xl border border-white/10 p-2"></canvas>
           </div>
           <div class="mono text-[11px] text-zinc-500 mt-4 pt-3 border-t border-white/10 flex justify-between">
@@ -177,10 +177,10 @@
       document.getElementById('res-track-subtitle').textContent = `${sim.track} • ${totalLaps} Laps`;
 
       // ---------- verdict ----------
-      const gap = sim.totalTime - sim.opt.totalTime; // >= 0, since optimal is the fastest possible
-      const isMatch = gap <= 0.15;
+      const gap = sim.totalTime - sim.opt.totalTime;
+      const isMatch = gap <= 0;
       const deltaEl = document.getElementById('big-delta-value');
-      deltaEl.textContent = isMatch ? 'OPTIMAL' : formatGap(gap);
+      deltaEl.textContent = formatGap(gap);
       deltaEl.className = `text-4xl font-bold mt-1 ${isMatch ? 'text-[#22C55E]' : (gap < 6 ? 'text-amber-400' : 'text-[#E10600]')}`;
 
       const badge = document.getElementById('verdict-badge');
@@ -188,20 +188,20 @@
       const vDesc = document.getElementById('verdict-desc');
       const optPlan = `${opt.stint1} → ${opt.stint2}, pitting on Lap ${opt.pitLap}`;
       if (isMatch) {
-        title.textContent = 'Perfect Strategy!';
-        badge.textContent = 'P1 // OPTIMAL STRATEGY';
+        title.textContent = 'You Beat the Agent!';
+        badge.textContent = `P1 // AHEAD BY ${Math.abs(gap).toFixed(2)}s`;
         badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-green-500/15 text-[#22C55E]';
-        vDesc.textContent = 'You found the fastest possible strategy for this track: the best tyre pair and the best lap to pit.';
+        vDesc.textContent = `Your plan finished ahead of the strategy agent (${optPlan}) in this race.`;
       } else if (gap < 6) {
         title.textContent = 'Solid Strategy — Very Close!';
-        badge.textContent = `WITHIN ${gap.toFixed(2)}s OF OPTIMAL`;
+        badge.textContent = `WITHIN ${gap.toFixed(2)}s OF THE AGENT`;
         badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300';
-        vDesc.textContent = `You finished ${gap.toFixed(1)}s behind the fastest possible strategy (${optPlan}).`;
+        vDesc.textContent = `You finished ${gap.toFixed(1)}s behind the strategy agent (${optPlan}).`;
       } else {
         title.textContent = 'Room for Improvement';
-        badge.textContent = `${gap.toFixed(2)}s BEHIND OPTIMAL`;
+        badge.textContent = `${gap.toFixed(2)}s BEHIND THE AGENT`;
         badge.className = 'inline-block mt-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#E10600]/20 text-[#E10600]';
-        vDesc.textContent = `The fastest strategy here is ${optPlan}. It beat yours by ${gap.toFixed(1)}s.`;
+        vDesc.textContent = `The strategy agent ran ${optPlan}. It beat yours by ${gap.toFixed(1)}s.`;
       }
 
       // ---------- stint bars ----------
@@ -265,17 +265,25 @@
 
       // ---------- debrief ----------
       const notes = [];
+      const wear = (sim.conditions && sim.conditions.wearMult) || {};
+      const wearNote = [...new Set([user.stint1, user.stint2, opt.stint1, opt.stint2])]
+        .filter(c => wear[c] !== undefined)
+        .map(c => {
+          const pct = Math.round((wear[c] - 1) * 100);
+          return `${c} ${Math.abs(pct)}% ${pct >= 0 ? 'more' : 'less'}`;
+        });
+      if (wearNote.length) notes.push(`Tyre wear in this race vs normal: ${wearNote.join(', ')}. The agent only learns this from its lap times as the race goes on.`);
       if (isMatch) {
-        notes.push(`Spot-on at ${sim.track}. Running ${user.stint1} to Lap ${user.pitLap} then ${user.stint2} is the fastest way through this race.`);
+        notes.push(`You finished ${Math.abs(gap).toFixed(2)}s ahead of the agent at ${sim.track}. Conditions change every race, so try it again and see if your plan holds up.`);
       } else {
-        notes.push(`You finished ${gap.toFixed(2)}s behind the optimal strategy (${optPlan}).`);
+        notes.push(`You finished ${gap.toFixed(2)}s behind the strategy agent (${optPlan}).`);
         if (user.stint1 !== opt.stint1 || user.stint2 !== opt.stint2) {
-          notes.push(`The optimal run used ${opt.stint1} then ${opt.stint2}; your tyre choice was ${user.stint1} then ${user.stint2}.`);
+          notes.push(`The agent used ${opt.stint1} then ${opt.stint2}; your tyre choice was ${user.stint1} then ${user.stint2}.`);
         }
         if (user.pitLap < opt.pitLap - 2) {
-          notes.push(`You pitted ${opt.pitLap - user.pitLap} laps earlier than optimal, so your second set had to last longer and wore more.`);
+          notes.push(`You pitted ${opt.pitLap - user.pitLap} laps earlier than the agent, so your second set had to last longer and wore more.`);
         } else if (user.pitLap > opt.pitLap + 2) {
-          notes.push(`You pitted ${user.pitLap - opt.pitLap} laps later than optimal, so you spent extra laps on worn tyres.`);
+          notes.push(`You pitted ${user.pitLap - opt.pitLap} laps later than the agent, so you spent extra laps on worn tyres.`);
         }
         notes.push('Try adjusting your pit lap or tyres and race again.');
       }

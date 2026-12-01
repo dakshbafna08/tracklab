@@ -1,0 +1,60 @@
+{
+  "key": "Budapest",
+  "name": "Budapest",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9133,
+      "wet": false,
+      "lane_duration_median": 21.95
+    },
+    {
+      "year": 2024,
+      "session_key": 9566,
+      "wet": false,
+      "lane_duration_median": 21.8
+    },
+    {
+      "year": 2025,
+      "session_key": 9928,
+      "wet": false,
+      "lane_duration_median": 21.5
+    }
+  ],
+  "total_laps": 70,
+  "pit_loss": 21.240999999999985,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": 0.2787650561952235,
+      "HARD": -0.1618097420507354
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.020607538577529283,
+      "MEDIUM": 0.05493549905244177,
+      "HARD": 0.06444276123920134
+    },
+    "fuel_effect_per_lap": -0.0478332939105246,
+    "clean_laps": {
+      "SOFT": 104,
+      "MEDIUM": 1330,
+      "HARD": 2268
+    },
+    "residual_std": 0.7018362946960108
+  },
+  "calibration_notes": [
+    "data has MEDIUM faster than SOFT by 0.28s on new tyres; treated as equal",
+    "data has HARD faster than MEDIUM by 0.44s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.057,
+    "data_fuel_effect_per_lap": -0.0478
+  },
+  "generatedAt": "2026-12-01T01:10:39+00:00"
+}

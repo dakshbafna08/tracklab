@@ -1,0 +1,57 @@
+{
+  "key": "Catalunya",
+  "name": "Barcelona",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9102,
+      "wet": false,
+      "lane_duration_median": 22.5
+    },
+    {
+      "year": 2024,
+      "session_key": 9539,
+      "wet": false,
+      "lane_duration_median": 22.25
+    },
+    {
+      "year": 2025,
+      "session_key": 9971,
+      "wet": false,
+      "lane_duration_median": 22.162
+    }
+  ],
+  "total_laps": 66,
+  "pit_loss": 23.055999999999983,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.1254932824646633,
+      "HARD": 0.06595502542411547
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.0790735127369454,
+      "MEDIUM": 0.06886192258994206,
+      "HARD": 0.06183583191789843
+    },
+    "fuel_effect_per_lap": -0.0566233716751825,
+    "clean_laps": {
+      "SOFT": 1303,
+      "MEDIUM": 1231,
+      "HARD": 861
+    },
+    "residual_std": 0.6163289494157624
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0624,
+    "data_fuel_effect_per_lap": -0.0566
+  },
+  "generatedAt": "2026-12-01T01:08:07+00:00"
+}

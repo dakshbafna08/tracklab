@@ -83,7 +83,7 @@
           <!-- Optimal Strategy Row -->
           <div class="sub-box p-4 mb-5 border-l-4 border-l-[#A855F7]">
             <div class="flex justify-between items-center mb-1.5">
-              <span class="font-semibold text-sm text-[#A855F7]">OPTIMAL MODEL</span>
+              <span class="font-semibold text-sm text-[#A855F7]">STRATEGY AGENT</span>
               <span id="tower-opt-pos" class="mono text-xs font-bold px-2 py-0.5 rounded bg-[#A855F7]/20 text-[#A855F7]">P2</span>
             </div>
             <div class="flex justify-between items-center mono text-xs">
@@ -110,7 +110,7 @@
             </div>
             <div>
               <div class="flex justify-between text-[10px] text-zinc-500 mb-1">
-                <span>OPTIMAL TARGET</span>
+                <span>AGENT PLAN</span>
                 <span id="plan-opt-label" class="text-[#A855F7]">—</span>
               </div>
               <div class="w-full h-3 bg-white/5 rounded-full overflow-hidden flex">
@@ -149,7 +149,7 @@
 
         <!-- Real track outline with both cars on it -->
         <div class="relative flex-1 min-h-[250px] bg-black/40 border border-white/10 rounded-2xl flex items-center justify-center p-4 overflow-hidden">
-          <svg id="radar-svg" viewBox="0 0 500 220" class="w-full h-full">
+          <svg id="radar-svg" viewBox="0 0 500 220" class="w-full h-full max-h-[460px]">
             <path id="radar-path" d="M 250 110 Z" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
             <circle id="dot-opt" cx="250" cy="110" r="7" fill="#A855F7" stroke="#09090B" stroke-width="2"/>
             <circle id="dot-user" cx="250" cy="110" r="7" fill="#FFFFFF" stroke="#09090B" stroke-width="2"/>
@@ -163,7 +163,7 @@
 
           <div class="absolute bottom-3 left-4 flex items-center gap-4 mono text-[11px] bg-black/70 px-3 py-1.5 rounded-full border border-white/10">
             <span class="flex items-center gap-1.5 text-white"><span class="w-2.5 h-2.5 rounded-full bg-white"></span> YOU</span>
-            <span class="flex items-center gap-1.5 text-zinc-300"><span class="w-2.5 h-2.5 rounded-full bg-[#A855F7]"></span> OPTIMAL</span>
+            <span class="flex items-center gap-1.5 text-zinc-300"><span class="w-2.5 h-2.5 rounded-full bg-[#A855F7]"></span> AGENT</span>
           </div>
         </div>
 
@@ -188,7 +188,7 @@
             <div class="text-[10px] text-zinc-500 mt-1.5" id="hud-tire-age">Age: 1 Lap</div>
           </div>
           <div class="sub-box p-3.5 text-center">
-            <span class="text-[10px] text-zinc-500 uppercase">Gap to Optimal</span>
+            <span class="text-[10px] text-zinc-500 uppercase">Gap to Agent</span>
             <div id="hud-delta" class="text-2xl font-bold text-white mt-0.5">+0.00s</div>
           </div>
         </div>
@@ -206,7 +206,7 @@
             <canvas id="paceChart" width="290" height="145" class="w-full h-[145px]"></canvas>
             <div class="flex justify-between mono text-[10px] text-zinc-500 mt-2">
               <span class="text-white">— You</span>
-              <span class="text-[#A855F7]">— Optimal Model</span>
+              <span class="text-[#A855F7]">— Strategy Agent</span>
             </div>
           </div>
 
@@ -331,13 +331,9 @@
       });
 
       // ---------- get both races from the model's exported results ----------
-      const best = index.optimal;
-      const [userRace, optRace] = await Promise.all([
-        TrackLabSim.fetchStrategy(trackKey, stint1, stint2, pitLap),
-        TrackLabSim.fetchStrategy(trackKey, best.stint1, best.stint2, best.pitLap)
-      ]);
-      if (!userRace || !optRace) {
-        showError(`Couldn't load the model results for this strategy at ${trackName}.`);
+      const raceData = await TrackLabSim.fetchRaces(trackKey);
+      if (!raceData || !raceData.races.length) {
+        showError(`Couldn't load the agent's races for ${trackName}.`);
         return;
       }
 
@@ -345,6 +341,13 @@
       const simKey = `${trackKey}|${stint1}|${stint2}|${pitLap}|${state.userId || 'guest'}|${index.carFingerprint}`;
       let previous = null;
       try { previous = JSON.parse(state.simUserResult || 'null'); } catch {}
+      const raceIndex = previous && previous.key === simKey && previous.raceIndex < raceData.races.length
+        ? previous.raceIndex
+        : Math.floor(Math.random() * raceData.races.length);
+      const race = raceData.races[raceIndex];
+      const best = race.agent;
+      const userRace = TrackLabSim.buildRace(index.model, race, stint1, stint2, pitLap);
+      const optRace = TrackLabSim.buildRace(index.model, race, best.stint1, best.stint2, best.pitLap);
 
       const sim = {
         key: simKey,
@@ -355,6 +358,8 @@
         laps: userRace.laps,
         strategy: { stint1, stint2, pitLap },
         pitLoss: index.pitLoss,
+        raceIndex,
+        conditions: { wearMult: race.wearMult, fuelMult: race.fuelMult },
         saved: Boolean(previous && previous.key === simKey && previous.saved),
         opt: {
           totalTime: optRace.totalTime,
@@ -498,11 +503,15 @@
         }
 
         if (pitting) logRadio('ENG', `Out of the pits on fresh ${lap.compound}s.`);
-        if (oLap.event === 'PIT') logRadio('DATA', `Optimal car has pitted for ${oLap.compound}s.`);
+        if (oLap.event === 'PIT') logRadio('DATA', `The strategy agent has pitted for ${oLap.compound}s.`);
+        if (lapNumber === 10) {
+          const pct = Math.round((sim.conditions.wearMult[lap.compound] - 1) * 100);
+          logRadio('ENG', `${lap.compound} wear is running ${Math.abs(pct)}% ${pct >= 0 ? 'above' : 'below'} normal today.`);
+        }
 
         if (lapNumber === totalLaps) {
           document.getElementById('sim-flag-pill').textContent = 'CHECKERED FLAG';
-          logRadio('ENG', `Checkered flag! ${currentGap <= 0 ? 'You beat' : 'You finished ' + formatGap(currentGap) + ' behind'} the optimal model.`, true);
+          logRadio('ENG', `Checkered flag! ${currentGap <= 0 ? 'You beat' : 'You finished ' + formatGap(currentGap) + ' behind'} the strategy agent.`, true);
         }
 
         drawPaceChart(idx);

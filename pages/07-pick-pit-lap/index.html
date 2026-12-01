@@ -252,7 +252,13 @@
 
       function raceFor(pitLap) {
         const name = `${state.stint1}_${state.stint2}_${pitLap}`;
-        if (!races.has(name)) races.set(name, TrackLabSim.fetchStrategy(track.key, state.stint1, state.stint2, pitLap));
+        const model = index && index.model;
+        if (!races.has(name)) {
+          const ok = model && state.stint1 !== state.stint2 && model.compounds.includes(state.stint1) && model.compounds.includes(state.stint2);
+          races.set(name, Promise.resolve(ok
+            ? TrackLabSim.buildRace(model, TrackLabSim.nominalConditions(model), state.stint1, state.stint2, pitLap)
+            : null));
+        }
         return races.get(name);
       }
 
@@ -305,7 +311,7 @@
           const s1End = race.laps[pitLap - 1].deg;
           const s2End = race.laps[race.laps.length - 1].deg;
           warn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${TrackLabSim.compoundColor(state.stint1)}"></span>
-            <span>Model: ${state.stint1} is ${s1End.toFixed(2)}s/lap off new by the stop; ${state.stint2} ends ${s2End.toFixed(2)}s/lap off new. The stop costs ${track.pitLoss}s.</span>`;
+            <span>Typical race: ${state.stint1} is ${s1End.toFixed(2)}s/lap off new by the stop; ${state.stint2} ends ${s2End.toFixed(2)}s/lap off new. The stop costs ${track.pitLoss}s. Wear varies race to race.</span>`;
         });
       }
 

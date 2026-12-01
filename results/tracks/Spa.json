@@ -1,0 +1,56 @@
+{
+  "key": "Spa",
+  "name": "Spa",
+  "years": [
+    2023,
+    2024
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9141,
+      "wet": false,
+      "lane_duration_median": 23.5
+    },
+    {
+      "year": 2024,
+      "session_key": 9574,
+      "wet": false,
+      "lane_duration_median": 23.0
+    },
+    {
+      "year": 2025,
+      "session_key": 9939,
+      "wet": true,
+      "lane_duration_median": 23.6785
+    }
+  ],
+  "total_laps": 44,
+  "pit_loss": 19.253749999999997,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.01550904846104395,
+      "HARD": 0.5402637212591278
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.14217604117126173,
+      "MEDIUM": 0.18365336333648008,
+      "HARD": 0.06047440345898337
+    },
+    "fuel_effect_per_lap": -0.10010860098576754,
+    "clean_laps": {
+      "SOFT": 349,
+      "MEDIUM": 625,
+      "HARD": 498
+    },
+    "residual_std": 0.7891929389640526
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.08,
+    "data_fuel_effect_per_lap": -0.1001
+  },
+  "generatedAt": "2026-12-01T01:11:18+00:00"
+}

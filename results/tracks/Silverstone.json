@@ -1,0 +1,57 @@
+{
+  "key": "Silverstone",
+  "name": "Silverstone",
+  "years": [
+    2023
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9126,
+      "wet": false,
+      "lane_duration_median": 28.75
+    },
+    {
+      "year": 2024,
+      "session_key": 9558,
+      "wet": true,
+      "lane_duration_median": 29.3
+    },
+    {
+      "year": 2025,
+      "session_key": 9947,
+      "wet": true,
+      "lane_duration_median": 28.917
+    }
+  ],
+  "total_laps": 52,
+  "pit_loss": 19.826999999999998,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.020622847499521,
+      "HARD": -0.039391646567272794
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.017996958878742902,
+      "MEDIUM": 0.015525336821646696,
+      "HARD": 0.018942826233555022
+    },
+    "fuel_effect_per_lap": -0.05535739718973545,
+    "clean_laps": {
+      "SOFT": 249,
+      "MEDIUM": 436,
+      "HARD": 116
+    },
+    "residual_std": 0.42891521049316117
+  },
+  "calibration_notes": [
+    "data has HARD faster than MEDIUM by 0.04s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0805,
+    "data_fuel_effect_per_lap": -0.0554
+  },
+  "generatedAt": "2026-12-01T01:09:22+00:00"
+}

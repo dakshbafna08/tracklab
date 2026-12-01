@@ -48,8 +48,63 @@ const TrackLabSim = (() => {
     return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/index.json`);
   }
 
-  function fetchStrategy(trackKey, stint1, stint2, pitLap) {
-    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/${stint1}_${stint2}_${pitLap}.json`);
+  function fetchRaces(trackKey) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/races.json`);
+  }
+
+  function interp(x, xs, ys) {
+    const last = xs.length - 1;
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[last]) return ys[last];
+    let lo = 0;
+    let hi = last;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] <= x) lo = mid;
+      else hi = mid;
+    }
+    return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]);
+  }
+
+  const round3 = (x) => Math.round(x * 1000) / 1000;
+
+  function nominalConditions(model) {
+    return {
+      wearMult: Object.fromEntries(model.compounds.map(c => [c, 1])),
+      fuelMult: 1,
+      noise: new Array(model.totalLaps).fill(0)
+    };
+  }
+
+  function buildRace(model, cond, stint1, stint2, pitLap) {
+    const fuelAt = (i) => Math.max(model.fuelStart - model.burn * cond.fuelMult * i, 0);
+    const fresh = (c, fuel) => interp(fuel, model.fuelGrid, model.fresh[c]);
+    const wear = (c, age) => interp(age * cond.wearMult[c], model.wear[c].map((_, a) => a), model.wear[c]);
+    const laps = [];
+    let cumTime = 0;
+    for (let i = 0; i < model.totalLaps; i++) {
+      const second = i >= pitLap;
+      const compound = second ? stint2 : stint1;
+      const age = second ? i - pitLap : i;
+      const pit = i === pitLap;
+      const fuel = fuelAt(i);
+      let time = fresh(compound, fuel) + wear(compound, age) + cond.noise[i];
+      if (i === 0) time += model.startPenalty[compound];
+      cumTime += time + (pit ? model.pitLoss : 0);
+      laps.push({
+        lap: i + 1,
+        time: round3(time),
+        cumTime: round3(cumTime),
+        compound,
+        tireAge: age + 1,
+        deg: round3(wear(compound, age)),
+        fuelSaving: round3(fresh(compound, model.fuelStart) - fresh(compound, fuel)),
+        wearPct: Math.max(5, Math.round(100 * (1 - age * cond.wearMult[compound] / model.maxTyreAge))),
+        pastCliff: false,
+        event: pit ? 'PIT' : null
+      });
+    }
+    return { laps, totalTime: laps[laps.length - 1].cumTime };
   }
 
   function fetchTrackView(trackKey) {
@@ -96,7 +151,9 @@ const TrackLabSim = (() => {
     ringClass,
     fetchCatalog,
     fetchTrackIndex,
-    fetchStrategy,
+    fetchRaces,
+    nominalConditions,
+    buildRace,
     fetchTrackView,
     findTrack,
     formatTime,

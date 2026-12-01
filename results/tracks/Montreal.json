@@ -1,0 +1,53 @@
+{
+  "key": "Montreal",
+  "name": "Montreal",
+  "years": [
+    2023,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9110,
+      "wet": false,
+      "lane_duration_median": 24.1
+    },
+    {
+      "year": 2024,
+      "session_key": 9531,
+      "wet": true,
+      "lane_duration_median": 24.7
+    },
+    {
+      "year": 2025,
+      "session_key": 9963,
+      "wet": false,
+      "lane_duration_median": 18.2
+    }
+  ],
+  "total_laps": 70,
+  "pit_loss": 19.706999999999994,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "HARD": 0.2545301457838403
+    },
+    "seconds_lost_per_lap": {
+      "MEDIUM": 0.037325739733134945,
+      "HARD": 0.021649334683271806
+    },
+    "fuel_effect_per_lap": -0.04195810074359579,
+    "clean_laps": {
+      "MEDIUM": 570,
+      "HARD": 1746
+    },
+    "residual_std": 0.5197615775889785
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0391,
+    "data_fuel_effect_per_lap": -0.042
+  },
+  "generatedAt": "2026-12-01T01:08:45+00:00"
+}
