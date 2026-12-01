@@ -1,0 +1,57 @@
+{
+  "key": "YasMarina",
+  "name": "Abu Dhabi",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9197,
+      "wet": false,
+      "lane_duration_median": 21.8
+    },
+    {
+      "year": 2024,
+      "session_key": 9662,
+      "wet": false,
+      "lane_duration_median": 22.501
+    },
+    {
+      "year": 2025,
+      "session_key": 9839,
+      "wet": false,
+      "lane_duration_median": 21.799
+    }
+  ],
+  "total_laps": 58,
+  "pit_loss": 22.457000000000022,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.15933442677416376,
+      "HARD": 0.2350531261888409
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.14493229389966977,
+      "MEDIUM": 0.08030072534771127,
+      "HARD": 0.05402192410705786
+    },
+    "fuel_effect_per_lap": -0.056559580394890285,
+    "clean_laps": {
+      "SOFT": 41,
+      "MEDIUM": 898,
+      "HARD": 2127
+    },
+    "residual_std": 0.4699302757578855
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0543,
+    "data_fuel_effect_per_lap": -0.0566
+  },
+  "generatedAt": "2026-12-01T01:15:46+00:00"
+}

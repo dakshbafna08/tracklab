@@ -1,0 +1,58 @@
+{
+  "key": "Zandvoort",
+  "name": "Zandvoort",
+  "years": [
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9149,
+      "wet": true,
+      "lane_duration_median": 21.3
+    },
+    {
+      "year": 2024,
+      "session_key": 9582,
+      "wet": false,
+      "lane_duration_median": 21.2
+    },
+    {
+      "year": 2025,
+      "session_key": 9920,
+      "wet": false,
+      "lane_duration_median": 18.014499999999998
+    }
+  ],
+  "total_laps": 72,
+  "pit_loss": 21.726500000000016,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.33351186490628637,
+      "HARD": -0.23309102957180308
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.04951755828933405,
+      "MEDIUM": 0.04046573850762976,
+      "HARD": 0.03542796036780291
+    },
+    "fuel_effect_per_lap": -0.036926903168888074,
+    "clean_laps": {
+      "SOFT": 314,
+      "MEDIUM": 806,
+      "HARD": 1273
+    },
+    "residual_std": 0.5698473245302615
+  },
+  "calibration_notes": [
+    "data has HARD faster than MEDIUM by 0.23s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0534,
+    "data_fuel_effect_per_lap": -0.0369
+  },
+  "generatedAt": "2026-12-01T01:11:57+00:00"
+}

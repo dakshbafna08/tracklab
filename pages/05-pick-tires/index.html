@@ -282,7 +282,7 @@
   <script src="../../assets/js/simulation-engine.js"></script>
   <script src="../../assets/js/shared-state.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       let state = getState();
 
       // Show the track chosen on the track select page
@@ -291,6 +291,7 @@
 
       // Only allow the tyres this track has real race data for
       const available = state.availableCompounds || [];
+      const catalogTrack = await TrackLabSim.findTrack(state);
       if (available.length) {
         document.querySelectorAll('.compound-btn').forEach(btn => {
           const ok = available.includes(btn.dataset.compound);
@@ -298,6 +299,11 @@
           btn.classList.toggle('opacity-30', !ok);
           btn.classList.toggle('cursor-not-allowed', !ok);
           btn.title = ok ? '' : 'No race data for this tyre at this track';
+          const [info, pace] = [btn.querySelector('span.text-\\[10px\\]'), btn.lastElementChild];
+          const gap = catalogTrack && catalogTrack.freshPaceGap ? catalogTrack.freshPaceGap[btn.dataset.compound] : undefined;
+          const rate = catalogTrack ? catalogTrack.secondsLostPerLap[btn.dataset.compound] : undefined;
+          pace.textContent = !ok || gap === undefined ? 'No data' : (gap === 0 ? 'Fastest' : `+${gap.toFixed(2)}s`);
+          info.textContent = `${info.textContent.split(' • ')[0]} • ${ok && rate !== undefined ? `${rate.toFixed(3)}s/lap wear` : 'no race data'}`;
         });
 
         // If the current picks aren't available here, switch to valid ones

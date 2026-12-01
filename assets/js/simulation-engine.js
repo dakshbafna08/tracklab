@@ -1,322 +1,124 @@
-/**
- * TrackLab Telemetry & Race Strategy Simulation Engine v2.0
- * =========================================================================
- * Computes realistic Formula 1 race lap-time profiles incorporating:
- *   1. Circuit-calibrated base lap pace, pit-lane transit delta, & corner stress
- *   2. Pirelli compound pace offsets & multi-phase thermal degradation cliffs
- *   3. Dynamic fuel mass dissipation (~1.75 kg/lap → ~0.03s/lap weight gain)
- *   4. Out-lap cold-tire warm-up penalty
- *   5. Optional live FastF1 session calibration via backend /race-data API
- *
- * Telemetry Provenance Policy:
- *   Explicitly distinguishes FASTF1_HISTORICAL data (when retrieved live from
- *   the FastF1 Python backend) vs MODELED_ESTIMATE (empirical calibration).
- */
-
 const TrackLabSim = (() => {
 
-  const API_BASE = 'http://localhost:8000';
+  const RACES_BASE = '/results/races';
+  const OPTIMAL_COLOR = '#A855F7';
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 1. CALIBRATED CIRCUIT DATABASE (Norisring — Nuremberg Street Circuit)
-  // ─────────────────────────────────────────────────────────────────────────
-  const TRACKS = {
-    'NORISRING': {
-      id: 'NORISRING',
-      name: 'Norisring — Nuremberg Street Circuit',
-      shortName: 'Norisring',
-      country: 'Germany',
-      location: 'Nuremberg, Bavaria',
-      laps: 72,
-      lengthKm: 2.300,
-      baseLapTime: 48.20,
-      pitLoss: 18.4,
-      fuelEffect: 0.018,
-      tireStress: 'LOW',
-      degradationMult: 0.82,
-      corners: 8,
-      drsZones: 1,
-      topSpeedKmh: 285,
-      fastf1Event: { year: 2022, event: 'Germany' },
-      characteristics: 'Historic Bavarian street circuit featuring the extreme Grundig hairpin, high-speed Dutzendteich straight, and heavy braking zones.',
-      svgPath: 'M 80 150 L 380 150 C 430 150, 440 120, 410 100 L 370 75 C 340 55, 300 70, 270 85 L 120 85 C 80 85, 60 110, 80 150 Z'
-    }
-  };
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // 2. PIRELLI TIRE COMPOUND MODEL (Empirical Dry Slick Parameters)
-  // ─────────────────────────────────────────────────────────────────────────
   const COMPOUNDS = {
-    SOFT: {
-      id: 'SOFT',
-      code: 'C4/C5',
-      label: 'Soft',
-      color: '#E10600',
-      pace: 0.00,
-      optLife: 13,
-      cliffStart: 18,
-      linearDeg: 0.028,
-      cliffDeg: 0.24,
-      outLapWarmUp: 2.1
-    },
-    MEDIUM: {
-      id: 'MEDIUM',
-      code: 'C3',
-      label: 'Medium',
-      color: '#EAB308',
-      pace: 0.48,
-      optLife: 22,
-      cliffStart: 30,
-      linearDeg: 0.014,
-      cliffDeg: 0.12,
-      outLapWarmUp: 2.6
-    },
-    HARD: {
-      id: 'HARD',
-      code: 'C1/C2',
-      label: 'Hard',
-      color: '#F4F4F5',
-      pace: 0.92,
-      optLife: 34,
-      cliffStart: 46,
-      linearDeg: 0.008,
-      cliffDeg: 0.07,
-      outLapWarmUp: 3.2
-    },
-    INTERMEDIATE: {
-      id: 'INTERMEDIATE',
-      code: 'Inters',
-      label: 'Intermediate',
-      color: '#22C55E',
-      pace: 2.20,
-      optLife: 28,
-      cliffStart: 38,
-      linearDeg: 0.022,
-      cliffDeg: 0.20,
-      outLapWarmUp: 2.5
-    },
-    WET: {
-      id: 'WET',
-      code: 'Full Wet',
-      label: 'Wet',
-      color: '#3B82F6',
-      pace: 4.60,
-      optLife: 32,
-      cliffStart: 42,
-      linearDeg: 0.030,
-      cliffDeg: 0.25,
-      outLapWarmUp: 3.0
-    }
+    SOFT: { id: 'SOFT', label: 'Soft', color: '#E10600', dark: '#7F1D1D', text: '#FFFFFF', ring: 'tire-soft' },
+    MEDIUM: { id: 'MEDIUM', label: 'Medium', color: '#EAB308', dark: '#713F12', text: '#09090B', ring: 'tire-medium' },
+    HARD: { id: 'HARD', label: 'Hard', color: '#F4F4F5', dark: '#3F3F46', text: '#09090B', ring: 'tire-hard' },
+    INTERMEDIATE: { id: 'INTERMEDIATE', label: 'Intermediate', color: '#22C55E', dark: '#14532D', text: '#FFFFFF', ring: 'tire-intermediate' },
+    WET: { id: 'WET', label: 'Wet', color: '#3B82F6', dark: '#1E3A8A', text: '#FFFFFF', ring: 'tire-wet' }
   };
+  const UNKNOWN = { id: 'UNKNOWN', label: 'Unknown', color: '#71717A', dark: '#27272A', text: '#FFFFFF', ring: '' };
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 3. REALISTIC LAP-TIME CALCULATION
-  // ─────────────────────────────────────────────────────────────────────────
-  function lapTime(track, compoundKey, tireAge, lapNum, outLap = false, weatherOverride = null) {
-    const c = COMPOUNDS[compoundKey] || COMPOUNDS.MEDIUM;
-    let dm = track.degradationMult;
+  function getCompound(name) {
+    return COMPOUNDS[(name || '').toUpperCase()] || UNKNOWN;
+  }
 
-    // If FastF1 historical weather provided higher track temp (>38°C), scale wear realistically
-    if (weatherOverride && typeof weatherOverride.track_temp_c === 'number') {
-      const tempDelta = weatherOverride.track_temp_c - 32.0;
-      dm *= Math.max(0.85, Math.min(1.25, 1 + tempDelta * 0.008));
+  function compoundColor(name) {
+    return getCompound(name).color;
+  }
+
+  function compoundGradient(name) {
+    const c = getCompound(name);
+    return { bg: `linear-gradient(90deg, ${c.dark}, ${c.color})`, color: c.text };
+  }
+
+  function ringClass(name) {
+    return getCompound(name).ring;
+  }
+
+  async function fetchJSON(path) {
+    try {
+      const res = await fetch(path);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
     }
+  }
 
-    // 1. Base lap + compound delta
-    let time = track.baseLapTime + c.pace;
+  let catalogPromise = null;
+  function fetchCatalog() {
+    catalogPromise = catalogPromise || fetchJSON(`${RACES_BASE}/index.json`);
+    return catalogPromise;
+  }
 
-    // 2. Fuel burn benefit (~105kg down to ~2kg over race distance)
-    const fuelSaving = (lapNum - 1) * track.fuelEffect;
-    time -= fuelSaving;
+  function fetchTrackIndex(trackKey) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/index.json`);
+  }
 
-    // 3. Multi-phase Pirelli thermal & mechanical wear
-    const age = Math.max(0, tireAge - 1);
-    let deg = 0;
-    if (age <= c.optLife) {
-      deg = age * c.linearDeg * dm;
-    } else if (age <= c.cliffStart) {
-      const optDeg = c.optLife * c.linearDeg * dm;
-      const extraAge = age - c.optLife;
-      const span = Math.max(1, c.cliffStart - c.optLife);
-      const transRate = c.linearDeg * dm + (c.cliffDeg - c.linearDeg) * dm * (extraAge / span);
-      deg = optDeg + extraAge * transRate;
-    } else {
-      const baseCliff = c.cliffStart * c.linearDeg * dm + (c.cliffStart - c.optLife) * c.cliffDeg * dm * 0.5;
-      const over = age - c.cliffStart;
-      deg = baseCliff + over * c.cliffDeg * dm * (1 + over * 0.045);
+  function fetchRaces(trackKey) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/races.json`);
+  }
+
+  function interp(x, xs, ys) {
+    const last = xs.length - 1;
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[last]) return ys[last];
+    let lo = 0;
+    let hi = last;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] <= x) lo = mid;
+      else hi = mid;
     }
-    time += deg;
+    return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]);
+  }
 
-    // 4. Cold-tire out-lap penalty
-    if (outLap) {
-      time += c.outLapWarmUp;
-    }
+  const round3 = (x) => Math.round(x * 1000) / 1000;
 
+  function nominalConditions(model) {
     return {
-      time,
-      deg,
-      fuelSaving,
-      pastCliff: age >= c.cliffStart
+      wearMult: Object.fromEntries(model.compounds.map(c => [c, 1])),
+      fuelMult: 1,
+      noise: new Array(model.totalLaps).fill(0)
     };
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 4. FULL RACE SIMULATION
-  // ─────────────────────────────────────────────────────────────────────────
-  function simulate(strategy, weatherOverride = null) {
-    const { trackKey, stint1, stint2, pitLap } = strategy;
-    const track = getTrack(trackKey);
-    if (!track) return null;
-
-    const totalLaps = track.laps;
-    const clampedPit = Math.max(3, Math.min(totalLaps - 3, Number(pitLap) || 18));
+  function buildRace(model, cond, stint1, stint2, pitLap) {
+    const fuelAt = (i) => Math.max(model.fuelStart - model.burn * cond.fuelMult * i, 0);
+    const fresh = (c, fuel) => interp(fuel, model.fuelGrid, model.fresh[c]);
+    const wear = (c, age) => interp(age * cond.wearMult[c], model.wear[c].map((_, a) => a), model.wear[c]);
     const laps = [];
     let cumTime = 0;
-    let tireAge = 1;
-    let currentCompound = (stint1 || 'SOFT').toUpperCase();
-    const s2Compound = (stint2 || 'HARD').toUpperCase();
-
-    for (let lap = 1; lap <= totalLaps; lap++) {
-      let event = null;
-      let isOutLap = false;
-
-      if (lap === clampedPit + 1) {
-        cumTime += track.pitLoss;
-        tireAge = 1;
-        currentCompound = s2Compound;
-        isOutLap = true;
-        event = 'PIT';
-      }
-
-      const calc = lapTime(track, currentCompound, tireAge, lap, isOutLap, weatherOverride);
-      cumTime += calc.time;
-
-      const compSpec = COMPOUNDS[currentCompound] || COMPOUNDS.MEDIUM;
-      const maxReferenceLife = compSpec.cliffStart + 8;
-      const wearPct = Math.max(5, Math.min(100, Math.round((1 - (tireAge - 1) / maxReferenceLife) * 100)));
-
+    for (let i = 0; i < model.totalLaps; i++) {
+      const second = i >= pitLap;
+      const compound = second ? stint2 : stint1;
+      const age = second ? i - pitLap : i;
+      const pit = i === pitLap;
+      const fuel = fuelAt(i);
+      let time = fresh(compound, fuel) + wear(compound, age) + cond.noise[i];
+      if (i === 0) time += model.startPenalty[compound];
+      cumTime += time + (pit ? model.pitLoss : 0);
       laps.push({
-        lap,
-        time: calc.time,
-        deg: calc.deg,
-        fuelSaving: calc.fuelSaving,
-        pastCliff: calc.pastCliff,
-        compound: currentCompound,
-        tireAge,
-        wearPct,
-        cumTime,
-        event
+        lap: i + 1,
+        time: round3(time),
+        cumTime: round3(cumTime),
+        compound,
+        tireAge: age + 1,
+        deg: round3(wear(compound, age)),
+        fuelSaving: round3(fresh(compound, model.fuelStart) - fresh(compound, fuel)),
+        wearPct: Math.max(5, Math.round(100 * (1 - age * cond.wearMult[compound] / model.maxTyreAge))),
+        pastCliff: false,
+        event: pit ? 'PIT' : null
       });
-
-      tireAge++;
     }
-
-    return {
-      track: track.name,
-      trackKey: track.id,
-      totalLaps,
-      laps,
-      totalTime: cumTime,
-      stintBreakdown: {
-        s1Compound: (stint1 || 'SOFT').toUpperCase(),
-        s1Laps: clampedPit,
-        s2Compound: s2Compound,
-        s2Laps: totalLaps - clampedPit,
-        pitLoss: track.pitLoss
-      },
-      fiaCompliant: (stint1 || 'SOFT').toUpperCase() !== s2Compound,
-      valid: true,
-      dataSource: weatherOverride ? 'MODELED_WITH_FASTF1_WEATHER' : 'MODELED_ESTIMATE',
-      assumptions: 'Modeled Pirelli thermal degradation curves, ~1.75kg/lap fuel burn-off, dry race assumptions.'
-    };
+    return { laps, totalTime: laps[laps.length - 1].cumTime };
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 5. EXHAUSTIVE STRATEGY OPTIMIZER
-  // ─────────────────────────────────────────────────────────────────────────
-  function optimise(trackKey, weatherOverride = null) {
-    const track = getTrack(trackKey);
-    if (!track) return null;
-
-    const compounds = ['SOFT', 'MEDIUM', 'HARD'];
-    let best = null;
-    const allTop = [];
-
-    for (const s1 of compounds) {
-      for (const s2 of compounds) {
-        if (s1 === s2) continue; // Mandatory FIA 2-compound rule
-        for (let pitLap = 5; pitLap <= track.laps - 5; pitLap++) {
-          const result = simulate({ trackKey: track.id, stint1: s1, stint2: s2, pitLap }, weatherOverride);
-          if (!result) continue;
-          const candidate = {
-            ...result,
-            stint1: s1,
-            stint2: s2,
-            pitLap: pitLap,
-            strategy: { trackKey: track.id, stint1: s1, stint2: s2, pitLap }
-          };
-          if (!best || result.totalTime < best.totalTime) {
-            best = candidate;
-          }
-          allTop.push(candidate);
-        }
-      }
-    }
-
-    return best;
+  function fetchTrackView(trackKey) {
+    return fetchJSON(`${RACES_BASE}/${encodeURIComponent(trackKey)}/track.json`);
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 6. HONEST FASTF1 HISTORICAL SESSION FETCHER (With Labeled Fallback)
-  // ─────────────────────────────────────────────────────────────────────────
-  async function fetchFastF1Context(trackKey) {
-    const track = getTrack(trackKey);
-    if (!track || !track.fastf1Event) {
-      return {
-        source: 'MODELED_ESTIMATE',
-        available: false,
-        note: 'Using calibrated empirical race physics model.'
-      };
-    }
-
-    try {
-      const url = `${API_BASE}/race-data?year=${track.fastf1Event.year}&event=${encodeURIComponent(track.fastf1Event.event)}`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
-
-      if (!res.ok) {
-        return {
-          source: 'MODELED_ESTIMATE',
-          available: false,
-          note: `FastF1 historical endpoint unavailable (${res.status}). Running calibrated empirical physics.`
-        };
-      }
-
-      const data = await res.json();
-      return {
-        source: data.source || 'FASTF1_HISTORICAL',
-        available: true,
-        event: data.event,
-        year: data.year,
-        weather: data.weather || null,
-        compoundMedians: data.compound_medians || {},
-        lapCount: Array.isArray(data.laps) ? data.laps.length : 0,
-        note: `FastF1 ${data.year} ${data.event} session telemetry loaded (${Array.isArray(data.laps) ? data.laps.length : 0} laps).`
-      };
-    } catch {
-      return {
-        source: 'MODELED_ESTIMATE',
-        available: false,
-        note: 'Backend FastF1 service offline or unreachable. Running calibrated empirical physics.'
-      };
-    }
+  async function findTrack(state) {
+    const catalog = await fetchCatalog();
+    const tracks = (catalog && catalog.tracks) || [];
+    return tracks.find(t => t.trackKey === state.trackKey)
+      || tracks.find(t => t.name === state.track)
+      || null;
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // 7. FORMATTERS & ACCESSORS
-  // ─────────────────────────────────────────────────────────────────────────
   function formatTime(totalSeconds) {
     if (totalSeconds == null || isNaN(totalSeconds)) return '0:00.000';
     const hours = Math.floor(totalSeconds / 3600);
@@ -340,30 +142,23 @@ const TrackLabSim = (() => {
     return `${sign}${Math.abs(diffSeconds).toFixed(2)}s`;
   }
 
-  function getTrack(key) {
-    return TRACKS[key] || TRACKS['NORISRING'];
-  }
-
-  function getCompound(name) {
-    return COMPOUNDS[(name || '').toUpperCase()] || COMPOUNDS.MEDIUM;
-  }
-
-  function listTracks() {
-    return Object.keys(TRACKS);
-  }
-
   return {
-    simulate,
-    optimise,
-    fetchFastF1Context,
+    OPTIMAL_COLOR,
+    COMPOUNDS,
+    getCompound,
+    compoundColor,
+    compoundGradient,
+    ringClass,
+    fetchCatalog,
+    fetchTrackIndex,
+    fetchRaces,
+    nominalConditions,
+    buildRace,
+    fetchTrackView,
+    findTrack,
     formatTime,
     formatLapTime,
-    formatGap,
-    getTrack,
-    getCompound,
-    listTracks,
-    TRACKS,
-    COMPOUNDS
+    formatGap
   };
 })();
 

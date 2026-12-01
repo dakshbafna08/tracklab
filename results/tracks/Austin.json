@@ -1,0 +1,59 @@
+{
+  "key": "Austin",
+  "name": "Austin",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9213,
+      "wet": false,
+      "lane_duration_median": 24.35
+    },
+    {
+      "year": 2024,
+      "session_key": 9617,
+      "wet": false,
+      "lane_duration_median": 24.228
+    },
+    {
+      "year": 2025,
+      "session_key": 9888,
+      "wet": false,
+      "lane_duration_median": 24.007
+    }
+  ],
+  "total_laps": 56,
+  "pit_loss": 21.38499999999999,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": 0.18399094439911212,
+      "HARD": 0.4166941107715949
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.0638467392651243,
+      "MEDIUM": 0.05364831962486871,
+      "HARD": 0.039401589017352356
+    },
+    "fuel_effect_per_lap": -0.06656366617521056,
+    "clean_laps": {
+      "SOFT": 439,
+      "MEDIUM": 1404,
+      "HARD": 978
+    },
+    "residual_std": 0.6257985716856482
+  },
+  "calibration_notes": [
+    "data has MEDIUM faster than SOFT by 0.18s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0721,
+    "data_fuel_effect_per_lap": -0.0666
+  },
+  "generatedAt": "2026-12-01T01:13:50+00:00"
+}

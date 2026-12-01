@@ -152,17 +152,13 @@
   <script src="../../assets/js/simulation-engine.js"></script>
   <script src="../../assets/js/shared-state.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const state = getState();
-            // Use the real track chosen on the track select page;
-      // the old engine only fills in the values for the wear hints
-      const simTrack = TrackLabSim.getTrack(state.track);
+      const catalogTrack = await TrackLabSim.findTrack(state);
       const track = {
-        ...simTrack,
-        name: state.track,
-        shortName: state.track,
-        laps: state.totalLaps,
-        pitLoss: state.pitLossSeconds ?? simTrack.pitLoss
+        name: catalogTrack ? catalogTrack.name : state.track,
+        laps: catalogTrack ? catalogTrack.totalLaps : state.totalLaps,
+        pitLoss: catalogTrack ? catalogTrack.pitLoss : state.pitLossSeconds
       };
       const totalLaps = track.laps;
       const pitLap = Math.min(totalLaps - 3, Math.max(3, Number(state.pitLap) || 18));
@@ -187,6 +183,11 @@
       b1.textContent = `${state.stint1} (${pitLap}L)`;
       b2.style.width = `${pct2}%`;
       b2.textContent = `${state.stint2} (${totalLaps - pitLap}L)`;
+      [[b1, state.stint1], [b2, state.stint2]].forEach(([bar, compound]) => {
+        const g = TrackLabSim.compoundGradient(compound);
+        bar.style.background = g.bg;
+        bar.style.color = g.color;
+      });
 
       // F1 Starting Lights Controller
       const overlay = document.getElementById('start-lights-overlay');

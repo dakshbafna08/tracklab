@@ -47,11 +47,11 @@
         <div id="stat-races-count" class="text-3xl font-bold text-white mt-2">0</div>
       </div>
       <div class="panel p-6">
-        <span class="text-[10px] uppercase text-zinc-500 block">Optimal / Near-Optimal</span>
+        <span class="text-[10px] uppercase text-zinc-500 block">Beat / Within 3s of Agent</span>
         <div id="stat-optimal-rate" class="text-3xl font-bold text-[#22C55E] mt-2">—</div>
       </div>
       <div class="panel p-6">
-        <span class="text-[10px] uppercase text-zinc-500 block">Best Gap to Model</span>
+        <span class="text-[10px] uppercase text-zinc-500 block">Best Gap to Agent</span>
         <div id="stat-best-gap" class="text-3xl font-bold text-white mt-2">—</div>
       </div>
       <div class="panel p-6">
@@ -84,7 +84,7 @@
               <th class="py-3 px-3">Circuit</th>
               <th class="py-3 px-3">Strategy</th>
               <th class="py-3 px-3">Your Time</th>
-              <th class="py-3 px-3">Gap vs Optimal</th>
+              <th class="py-3 px-3">Gap vs Agent</th>
               <th class="py-3 px-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -164,7 +164,7 @@
           const nearOpt = withGap.filter(r => r.gap < 3.0).length;
           document.getElementById('stat-optimal-rate').textContent = `${Math.round((nearOpt / withGap.length) * 100)}%`;
           const minGap = Math.min(...withGap.map(r => r.gap));
-          document.getElementById('stat-best-gap').textContent = minGap <= 0.15 ? 'OPTIMAL' : fmtGap(minGap);
+          document.getElementById('stat-best-gap').textContent = fmtGap(minGap);
         } else {
           document.getElementById('stat-optimal-rate').textContent = '—';
           document.getElementById('stat-best-gap').textContent = '—';
@@ -174,8 +174,8 @@
         tbody.innerHTML = races.map((r, idx) => {
           let gapText = '—', gapCls = 'text-zinc-500';
           if (r.gap != null) {
-            const isOpt = r.gap <= 0.15;
-            gapText = isOpt ? 'OPTIMAL' : fmtGap(r.gap);
+            const isOpt = r.gap <= 0;
+            gapText = fmtGap(r.gap);
             gapCls = isOpt ? 'text-[#22C55E]' : (r.gap < 6 ? 'text-amber-400' : 'text-[#E10600]');
           }
           return `
@@ -218,23 +218,18 @@
 
       await loadHistory();
 
-      // Quick launch: 6 real circuits from Supabase
+      // Quick launch: 6 real circuits
       const quickGrid = document.getElementById('quick-tracks-grid');
-      const sb = getSupabase();
-      const { data: tracks } = sb
-        ? await sb.from('tracks')
-            .select('id, name, fastf1_event, total_laps, pit_loss_seconds, tyre_degradation(compound)')
-            .order('name')
-        : { data: [] };
-      const quick = (tracks || []).slice(0, 6);
+      const catalog = await TrackLabSim.fetchCatalog();
+      const quick = ((catalog && catalog.tracks) || []).slice().sort((x, y) => x.name.localeCompare(y.name)).slice(0, 6);
 
       quickGrid.innerHTML = quick.map(t => `
-        <button type="button" data-qtrack="${t.id}"
+        <button type="button" data-qtrack="${t.trackKey}"
                 class="panel p-5 text-left hover:border-white/30 transition-all flex justify-between items-center">
           <div>
-            <div class="mono text-[10px] text-zinc-500 uppercase">${t.fastf1_event || ''}</div>
+            <div class="mono text-[10px] text-zinc-500 uppercase">${t.event || ''}</div>
             <div class="font-bold text-white text-base mt-0.5">${t.name}</div>
-            <div class="mono text-xs text-zinc-400 mt-1">${t.total_laps} Laps • ${Number(t.pit_loss_seconds).toFixed(1)}s Pit Loss</div>
+            <div class="mono text-xs text-zinc-400 mt-1">${t.totalLaps} Laps • ${Number(t.pitLoss).toFixed(1)}s Pit Loss</div>
           </div>
           <span class="text-[#E10600] font-bold text-sm">&rarr;</span>
         </button>
@@ -242,14 +237,16 @@
 
       quickGrid.querySelectorAll('[data-qtrack]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const t = quick.find(x => x.id === btn.dataset.qtrack);
+          const t = quick.find(x => x.trackKey === btn.dataset.qtrack);
           saveState({
-            trackId: t.id,
+            trackKey: t.trackKey,
+            trackId: null,
             track: t.name,
-            totalLaps: t.total_laps,
-            pitLossSeconds: Number(t.pit_loss_seconds),
-            availableCompounds: (t.tyre_degradation || []).map(d => d.compound)
+            totalLaps: t.totalLaps,
+            pitLossSeconds: t.pitLoss,
+            availableCompounds: t.compounds
           });
+          getSupabaseTrackId(t.name).then(id => saveState({ trackId: id }));
           goTo(5);
         });
       });

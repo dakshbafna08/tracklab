@@ -1,0 +1,42 @@
+{
+  "key": "Melbourne",
+  "name": "Melbourne",
+  "years": [
+    2024
+  ],
+  "races": [
+    {
+      "year": 2024,
+      "session_key": 9488,
+      "wet": false,
+      "lane_duration_median": 17.95
+    }
+  ],
+  "total_laps": 58,
+  "pit_loss": 20.716000000000008,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "HARD": -0.0506238249785608
+    },
+    "seconds_lost_per_lap": {
+      "MEDIUM": 0.06459597516507276,
+      "HARD": 0.04779525780380105
+    },
+    "fuel_effect_per_lap": -0.04853190212906107,
+    "clean_laps": {
+      "MEDIUM": 148,
+      "HARD": 692
+    },
+    "residual_std": 0.6554979610955198
+  },
+  "calibration_notes": [
+    "data has HARD faster than MEDIUM by 0.05s on new tyres; treated as equal"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0537,
+    "data_fuel_effect_per_lap": -0.0485
+  },
+  "generatedAt": "2026-11-30T23:48:43+00:00"
+}

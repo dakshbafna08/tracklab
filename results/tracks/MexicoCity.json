@@ -1,0 +1,57 @@
+{
+  "key": "MexicoCity",
+  "name": "Mexico City",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9181,
+      "wet": false,
+      "lane_duration_median": 27.0
+    },
+    {
+      "year": 2024,
+      "session_key": 9625,
+      "wet": false,
+      "lane_duration_median": 22.69
+    },
+    {
+      "year": 2025,
+      "session_key": 9877,
+      "wet": false,
+      "lane_duration_median": 22.647
+    }
+  ],
+  "total_laps": 71,
+  "pit_loss": 23.299000000000007,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": -0.3476019416671474,
+      "HARD": 0.25000910457709047
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": 0.0629131957954101,
+      "MEDIUM": 0.053733152979184684,
+      "HARD": 0.03787435054682686
+    },
+    "fuel_effect_per_lap": -0.04342270501421375,
+    "clean_laps": {
+      "SOFT": 652,
+      "MEDIUM": 1476,
+      "HARD": 1216
+    },
+    "residual_std": 0.6346130603403713
+  },
+  "calibration_notes": [],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0458,
+    "data_fuel_effect_per_lap": -0.0434
+  },
+  "generatedAt": "2026-12-01T01:14:29+00:00"
+}

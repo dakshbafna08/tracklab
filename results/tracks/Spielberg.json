@@ -1,0 +1,61 @@
+{
+  "key": "Spielberg",
+  "name": "Spielberg",
+  "years": [
+    2023,
+    2024,
+    2025
+  ],
+  "races": [
+    {
+      "year": 2023,
+      "session_key": 9118,
+      "wet": false,
+      "lane_duration_median": 21.7
+    },
+    {
+      "year": 2024,
+      "session_key": 9550,
+      "wet": false,
+      "lane_duration_median": 21.6
+    },
+    {
+      "year": 2025,
+      "session_key": 9955,
+      "wet": false,
+      "lane_duration_median": 21.677999999999997
+    }
+  ],
+  "total_laps": 71,
+  "pit_loss": 21.271000000000015,
+  "fit": {
+    "anchor": "MEDIUM",
+    "offset_vs_anchor": {
+      "MEDIUM": 0.0,
+      "SOFT": 0.4977984736320604,
+      "HARD": 0.13568498320325784
+    },
+    "seconds_lost_per_lap": {
+      "SOFT": -0.005976848991382067,
+      "MEDIUM": 0.06553712885978191,
+      "HARD": 0.0572280492943964
+    },
+    "fuel_effect_per_lap": -0.031390073414682806,
+    "clean_laps": {
+      "SOFT": 61,
+      "MEDIUM": 1642,
+      "HARD": 1741
+    },
+    "residual_std": 0.49552233340115054
+  },
+  "calibration_notes": [
+    "data has MEDIUM faster than SOFT by 0.50s on new tyres; treated as equal",
+    "data has HARD faster than MEDIUM by 0.36s on new tyres; treated as equal",
+    "SOFT shows no degradation (-0.006s/lap); wear set to 0"
+  ],
+  "fuel_check": {
+    "sim_fuel_effect_per_lap": -0.0411,
+    "data_fuel_effect_per_lap": -0.0314
+  },
+  "generatedAt": "2026-12-01T01:10:01+00:00"
+}
