@@ -10,6 +10,8 @@ from racecar.data.fit import fit_tyres_and_fuel, pit_loss, race_length
 from racecar.data.openf1 import PROCESSED_DIR, find_race, pit_lane_durations, processed_path, race_laps
 from racecar.race.calibrate import calibrate
 from racecar.race.export import export_track, write_catalog
+from racecar.race.race_model import RaceModel
+from racecar.training.train_strategy import agent_path, load_agent, train
 from racecar.tracks import TRACKS, track_key
 
 DEFAULT_YEARS = [2023, 2024, 2025]
@@ -37,7 +39,7 @@ def collect_laps(key, years):
     return frames, races
 
 
-def build(key, years):
+def build(key, years, steps=None, reuse_agent=False):
     info = TRACKS[key]
     print(f"\n{info['name']} ({key})")
     frames, races = collect_laps(key, years)
@@ -74,22 +76,34 @@ def build(key, years):
     for note in notes:
         print(f"  note: {note}")
 
-    index = export_track(key)
-    best = index["optimal"]
-    print(f"  exported {len(index['compounds'])} compounds; optimal {best['stint1']} -> {best['stint2']} @ L{best['pitLap']}")
+    model = RaceModel.load(key)
+    if reuse_agent and agent_path(key).exists():
+        agent = load_agent(key)
+        print(f"  reusing strategy agent {agent_path(key).name}")
+    else:
+        print(f"  training strategy agent ({steps or model.settings['train_steps']} steps)...")
+        agent = train(model, steps)
+
+    index = export_track(model, agent)
+    summary, fixed = index["agent"], index["agent"]["bestFixedPlan"]
+    print(f"  best fixed plan {fixed['stint1']} -> {fixed['stint2']} @ L{fixed['pitLap']}: {fixed['meanTime']:.2f}s on average")
+    print(f"  agent: {summary['meanTime']:.2f}s on average ({summary['adaptGain']:+.2f}s vs best fixed plan, "
+          f"{summary['benchmarkRaces']} races)")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Fetch, fit, calibrate and export race strategies per track.")
+    parser = argparse.ArgumentParser(description="Fetch, fit, calibrate, train the strategy agent and export races per track.")
     parser.add_argument("tracks", nargs="*", help="track keys or names (default: all)")
     parser.add_argument("--years", nargs="+", type=int, default=DEFAULT_YEARS)
+    parser.add_argument("--steps", type=int, help="PPO training steps per track (default: configs/strategy.json)")
+    parser.add_argument("--reuse-agents", action="store_true", help="skip training when a saved agent exists")
     args = parser.parse_args()
 
     keys = [track_key(t) for t in args.tracks] or list(TRACKS)
     failed = []
     for key in keys:
         try:
-            build(key, args.years)
+            build(key, args.years, args.steps, args.reuse_agents)
         except Exception as error:
             failed.append(key)
             print(f"  FAILED: {error}")

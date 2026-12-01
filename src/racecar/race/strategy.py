@@ -131,26 +131,7 @@ class RaceSimulator:
         return {**result, **strategy, "strategy": strategy}
 
     def track_view(self):
-        points = self.track[:, :2] * np.array([1.0, -1.0])
-        seg_len, _ = track_geometry(self.track)
-        fuel = self.car["fuel_start_kg"] / 2
-        compound = "MEDIUM" if "MEDIUM" in self.compounds else self.compounds[0]
-        v = speed_profile(self.track, self.car, compound, 0, fuel)
-        seg_time = seg_len / np.maximum((v + np.roll(v, -1)) / 2, 0.5)
-        lap_fraction = np.concatenate([[0.0], np.cumsum(seg_time)[:-1]]) / seg_time.sum()
-        low = points.min(axis=0) - VIEW_PADDING_M
-        size = points.max(axis=0) - points.min(axis=0) + 2 * VIEW_PADDING_M
-        path = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in points) + " Z"
-        return {
-            "trackKey": self.track_id,
-            "totalLaps": self.total_laps,
-            "pitLoss": round(self.pit_loss, 2),
-            "lengthM": round(float(seg_len.sum()), 1),
-            "viewBox": f"{low[0]:.1f} {low[1]:.1f} {size[0]:.1f} {size[1]:.1f}",
-            "svgPath": path,
-            "points": np.round(points, 1).tolist(),
-            "lapFraction": np.round(lap_fraction, 5).tolist(),
-        }
+        return track_view(self.track, self.car, self.track_id, self.total_laps, self.pit_loss)
 
     def evaluate(self, stint1, stint2, pit_lap):
         self.check(stint1, stint2, pit_lap)
@@ -164,6 +145,29 @@ class RaceSimulator:
             "optimal_pit_lap": best["pit_lap"],
             "gap": round(total - best["total_time"], 3),
         }
+
+def track_view(track, car, track_id, total_laps, pit_loss):
+    points = track[:, :2] * np.array([1.0, -1.0])
+    seg_len, _ = track_geometry(track)
+    fuel = car["fuel_start_kg"] / 2
+    compound = "MEDIUM" if "MEDIUM" in car["compounds"] else next(iter(car["compounds"]))
+    v = speed_profile(track, car, compound, 0, fuel)
+    seg_time = seg_len / np.maximum((v + np.roll(v, -1)) / 2, 0.5)
+    lap_fraction = np.concatenate([[0.0], np.cumsum(seg_time)[:-1]]) / seg_time.sum()
+    low = points.min(axis=0) - VIEW_PADDING_M
+    size = points.max(axis=0) - points.min(axis=0) + 2 * VIEW_PADDING_M
+    path = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in points) + " Z"
+    return {
+        "trackKey": track_id,
+        "totalLaps": total_laps,
+        "pitLoss": round(pit_loss, 2),
+        "lengthM": round(float(seg_len.sum()), 1),
+        "viewBox": f"{low[0]:.1f} {low[1]:.1f} {size[0]:.1f} {size[1]:.1f}",
+        "svgPath": path,
+        "points": np.round(points, 1).tolist(),
+        "lapFraction": np.round(lap_fraction, 5).tolist(),
+    }
+
 
 def load_simulator(track):
     key = track_key(track)
