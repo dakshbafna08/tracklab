@@ -256,6 +256,7 @@
           ...(changed ? { trackId: null } : {})
         });
         lockBtn.disabled = false;
+        renderStrategyCarTracker('car-tracker-slot', 1);
 
         getSupabaseTrackId(track.name).then(trackId => {
           if (trackId && getState().trackKey === track.trackKey) saveState({ trackId });
@@ -287,6 +288,7 @@
       }
 
       function showMain() {
+        try { sessionStorage.setItem('tracklab_seen_track_intro', '1'); } catch {}
         guidedScreen.classList.add('hidden-stage');
         mainScreen.classList.remove('hidden-stage');
         renderStrategyCarTracker('car-tracker-slot', 1);
@@ -295,7 +297,11 @@
       document.getElementById('btn-track-next').addEventListener('click', showMain);
       document.getElementById('btn-back-intro').addEventListener('click', () => goTo(2));
 
-      renderStrategyCarTracker('car-tracker-slot', 1);
+      if (getState().trackLocked || sessionStorage.getItem('tracklab_seen_track_intro') === '1') {
+        showMain();
+      } else {
+        renderStrategyCarTracker('car-tracker-slot', 1);
+      }
       loadTracks();
 
       // Lock In & Continue to Pick Tires

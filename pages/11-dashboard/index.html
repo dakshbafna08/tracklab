@@ -67,7 +67,7 @@
           <span class="section-tag mb-0">Archive</span>
           <h2 class="text-xl font-bold text-white">Saved Strategy Runs</h2>
         </div>
-        <span id="history-source-pill" class="mono text-[11px] px-3 py-1 rounded-full bg-white/5 text-zinc-400">SQLite / Local</span>
+        <span id="history-source-pill" class="mono text-[11px] px-3 py-1 rounded-full bg-white/5 text-zinc-400">Syncing...</span>
       </div>
 
       <!-- Empty State -->
@@ -120,11 +120,6 @@
         guideStat.textContent = guideCompleted ? 'COMPLETED' : 'FIRST RUN';
         guideStat.className = 'text-2xl font-bold mt-2 ' + (guideCompleted ? 'text-[#22C55E]' : 'text-amber-400');
       }
-
-      document.getElementById('btn-signout')?.addEventListener('click', async () => {
-        await TrackLabDB.signOut();
-        goTo('login');
-      });
 
       async function loadHistory() {
         const res = await TrackLabDB.getRaces();

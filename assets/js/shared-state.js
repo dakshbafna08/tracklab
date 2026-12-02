@@ -557,18 +557,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeCls = (targetScreen) => currentScreen === targetScreen ? 'text-white font-semibold' : '';
 
     existingHeader.innerHTML = `
-      <button type="button" data-goto="1" class="flex items-center gap-3 cursor-pointer hover:opacity-85 transition-opacity bg-transparent border-0 p-0 text-left">
+      <button type="button" data-goto="1" class="flex items-center gap-2.5 sm:gap-3 cursor-pointer hover:opacity-85 transition-opacity bg-transparent border-0 p-0 text-left shrink-0">
         <span class="f1-badge">F1</span>
         <span class="header-title tracking-widest">TRACKLAB</span>
       </button>
-      <div class="flex items-center gap-5">
+      <div class="flex items-center gap-3 sm:gap-5">
         <button type="button" data-goto="11" class="header-link ${activeCls(11)}">Dashboard</button>
         <button type="button" data-goto="12" class="header-link ${activeCls(12)}">What is F1?</button>
         <button type="button" data-goto="about" class="header-link ${activeCls(13)}">About</button>
-        <span class="hidden sm:inline-block mono text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300" id="header-driver-name">${driverLabel}</span>
+        <span class="hidden md:inline-block mono text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300" id="header-driver-name">${driverLabel}</span>
         ${isSignedIn
           ? `<button type="button" id="header-auth-signout" class="header-link text-red-400 hover:text-red-300">Sign Out</button>`
-          : `<button type="button" data-goto="login" class="btn-ghost text-xs text-zinc-300 hover:text-white ${activeCls(0)}">Sign In</button>`
+          : (currentScreen === 0 ? '' : `<button type="button" data-goto="login" class="btn-ghost text-xs text-zinc-300 hover:text-white">Sign In</button>`)
         }
       </div>
     `;
@@ -941,101 +941,84 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
- * F1 Strategy Car Builder Tracker (Assembles parts across Steps 3, 5, 7)
+ * Live Strategy Summary Card (Steps 3, 5, 7 — pairs with the bottom F1 car dock)
  */
 function renderStrategyCarTracker(containerEl, currentStep = 1) {
   const state = getState();
-  const trackLocked = state.trackLocked !== false; // Norisring auto-selected & locked
+  const trackLocked = Boolean(state.trackLocked) || currentStep >= 2;
   const tiresLocked = Boolean(state.tiresLocked);
   const pitLocked = Boolean(state.pitLocked);
 
-  const s1 = state.stint1 || 'SOFT';
-  const s2 = state.stint2 || 'HARD';
-  const pitLap = state.pitLap || 28;
+  const trackName = state.track || 'Melbourne';
+  const totalLaps = state.totalLaps || 58;
+  const s1 = (state.stint1 || 'SOFT').toUpperCase();
+  const s2 = (state.stint2 || 'HARD').toUpperCase();
+  const pitLap = Number(state.pitLap) || 28;
+  const stint2Laps = Math.max(1, totalLaps - pitLap);
 
   const compoundColors = {
     'SOFT': '#E10600',
     'MEDIUM': '#EAB308',
-    'HARD': '#FFFFFF',
+    'HARD': '#F4F4F5',
     'INTERMEDIATE': '#22C55E',
     'WET': '#3B82F6'
   };
 
-  const frontWheelColor = tiresLocked ? (compoundColors[s1] || '#E10600') : '#52525B';
-  const rearWheelColor = tiresLocked ? (compoundColors[s2] || '#FFFFFF') : '#52525B';
-
+  const c1 = compoundColors[s1] || '#E10600';
+  const c2 = compoundColors[s2] || '#F4F4F5';
   const partsCompleted = (trackLocked ? 1 : 0) + (tiresLocked ? 1 : 0) + (pitLocked ? 1 : 0);
 
   const html = `
-    <div class="strategy-builder-sidebar animate-on-scroll">
-      <div class="flex justify-between items-center mb-3">
+    <div class="strategy-builder-sidebar animate-on-scroll space-y-4">
+      <div class="flex justify-between items-center">
         <div class="flex items-center gap-2">
-          <span class="f1-badge text-[9px]">CAR TRACKER</span>
-          <h3 class="font-bold text-white text-xs uppercase tracking-wider">Strategy Assembly</h3>
+          <span class="f1-badge text-[9px]">STRATEGY SUMMARY</span>
+          <h3 class="font-bold text-white text-xs uppercase tracking-wider">Race Setup</h3>
         </div>
-        <span class="mono text-[11px] font-bold text-[#E10600]">${partsCompleted}/3 PARTS</span>
+        <span class="mono text-[11px] font-bold text-[#E10600]">${partsCompleted}/3 LOCKED</span>
       </div>
 
-      <!-- Assembly Progress Bar -->
-      <div class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden mb-4">
+      <div class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
         <div class="bg-gradient-to-r from-[#E10600] to-[#22C55E] h-full transition-all duration-500" style="width: ${(partsCompleted / 3) * 100}%"></div>
       </div>
 
-      <!-- Visual F1 Car Blueprint -->
-      <div class="car-assembly-stage">
-        <svg class="car-svg-container" viewBox="0 0 320 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- Part 1: Rear Wing & Wing Endplates -->
-          <rect x="20" y="10" width="16" height="42" rx="3" fill="${trackLocked ? '#E10600' : 'rgba(255,255,255,0.08)'}" stroke="${trackLocked ? '#FFFFFF' : '#52525B'}" stroke-width="1.5" class="${trackLocked ? 'car-part-active' : 'car-part-ghost'}"/>
-          <path d="M 36 28 L 85 46 L 85 58 L 30 58 Z" fill="${trackLocked ? '#18181B' : 'rgba(255,255,255,0.04)'}"/>
-
-          <!-- Part 1: Main Monocoque Chassis -->
-          <path d="M 85 52 L 130 25 C 145 22, 175 22, 190 32 L 245 48 L 290 56 L 290 62 L 75 62 Z" 
-                fill="${trackLocked ? '#09090B' : 'rgba(255,255,255,0.05)'}" 
-                stroke="${trackLocked ? '#E10600' : '#52525B'}" 
-                stroke-width="2.5" 
-                class="${trackLocked ? 'car-part-active' : 'car-part-ghost'}"/>
-
-          <!-- Part 3: Power Unit Engine Bay Core & Halo -->
-          <path d="M 145 25 C 160 22, 175 24, 185 30 L 175 38 C 165 34, 155 33, 145 35 Z" 
-                fill="${pitLocked ? '#22C55E' : (trackLocked ? '#E10600' : 'rgba(255,255,255,0.08)')}"
-                class="${pitLocked ? 'car-part-active' : ''}"/>
-          ${pitLocked ? '<circle cx="160" cy="30" r="4.5" fill="#22C55E"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.2s" repeatCount="indefinite"/></circle>' : ''}
-
-          <!-- Part 1: Front Nosecone & Wing -->
-          <path d="M 285 55 L 315 58 L 315 65 L 275 65 Z" fill="${trackLocked ? '#E10600' : 'rgba(255,255,255,0.08)'}" class="${trackLocked ? 'car-part-active' : 'car-part-ghost'}"/>
-
-          <!-- Part 2: Rear Wheel (Stint 2 Compound) -->
-          <circle cx="70" cy="58" r="16" fill="#18181B" stroke="${rearWheelColor}" stroke-width="${tiresLocked ? '4.5' : '1.5'}" class="${tiresLocked ? 'car-part-active' : 'car-part-ghost'}"/>
-          <circle cx="70" cy="58" r="7" fill="${tiresLocked ? rearWheelColor : '#3F3F46'}" opacity="0.9"/>
-
-          <!-- Part 2: Front Wheel (Stint 1 Compound) -->
-          <circle cx="265" cy="58" r="15" fill="#18181B" stroke="${frontWheelColor}" stroke-width="${tiresLocked ? '4.5' : '1.5'}" class="${tiresLocked ? 'car-part-active' : 'car-part-ghost'}"/>
-          <circle cx="265" cy="58" r="6" fill="${tiresLocked ? frontWheelColor : '#3F3F46'}" opacity="0.9"/>
-        </svg>
-      </div>
-
-      <!-- 3 Locked Part Checklist -->
-      <div class="space-y-2 mono text-xs">
-        <div class="p-2.5 rounded-lg flex items-center justify-between ${trackLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 text-zinc-500'}">
-          <div class="flex items-center gap-2">
-            <span class="${trackLocked ? 'text-[#22C55E]' : 'text-zinc-600'}">${trackLocked ? '✓' : '○'}</span>
-            <span class="font-semibold">1. Chassis: Norisring</span>
+      <div class="space-y-2.5 mono text-xs">
+        <div class="p-3 rounded-xl flex items-center justify-between ${trackLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 border border-white/5 text-zinc-400'}">
+          <div class="flex items-center gap-2.5">
+            <span class="${trackLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${trackLocked ? '✓' : '●'}</span>
+            <div>
+              <span class="text-[10px] text-zinc-500 uppercase block">01 // Circuit</span>
+              <span class="font-semibold text-white">${trackName} (${totalLaps} Laps)</span>
+            </div>
           </div>
-          <span class="text-[10px] ${trackLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${trackLocked ? 'LOCKED' : 'PENDING'}</span>
+          <span class="text-[10px] ${trackLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${trackLocked ? 'LOCKED' : 'ACTIVE'}</span>
         </div>
 
-        <div class="p-2.5 rounded-lg flex items-center justify-between ${tiresLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 text-zinc-500'}">
-          <div class="flex items-center gap-2">
-            <span class="${tiresLocked ? 'text-[#22C55E]' : 'text-zinc-600'}">${tiresLocked ? '✓' : '○'}</span>
-            <span class="font-semibold">2. Rubber: ${tiresLocked ? `${s1} &rarr; ${s2}` : 'Pirelli Tires'}</span>
+        <div class="p-3 rounded-xl flex items-center justify-between ${tiresLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 border border-white/5 text-zinc-400'}">
+          <div class="flex items-center gap-2.5">
+            <span class="${tiresLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${tiresLocked ? '✓' : '○'}</span>
+            <div>
+              <span class="text-[10px] text-zinc-500 uppercase block">02 // Compounds</span>
+              <span class="font-semibold flex items-center gap-1.5 ${tiresLocked || currentStep >= 2 ? 'text-white' : 'text-zinc-500'}">
+                <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${c1}"></span>
+                ${s1} &rarr;
+                <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${c2}"></span>
+                ${s2}
+              </span>
+            </div>
           </div>
           <span class="text-[10px] ${tiresLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${tiresLocked ? 'LOCKED' : 'PENDING'}</span>
         </div>
 
-        <div class="p-2.5 rounded-lg flex items-center justify-between ${pitLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 text-zinc-500'}">
-          <div class="flex items-center gap-2">
-            <span class="${pitLocked ? 'text-[#22C55E]' : 'text-zinc-600'}">${pitLocked ? '✓' : '○'}</span>
-            <span class="font-semibold">3. Pit Brain: ${pitLocked ? `Lap ${pitLap}` : 'Pit Window'}</span>
+        <div class="p-3 rounded-xl flex items-center justify-between ${pitLocked ? 'bg-white/5 border border-white/10 text-white' : 'bg-black/30 border border-white/5 text-zinc-400'}">
+          <div class="flex items-center gap-2.5">
+            <span class="${pitLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${pitLocked ? '✓' : '○'}</span>
+            <div>
+              <span class="text-[10px] text-zinc-500 uppercase block">03 // Pit Window</span>
+              <span class="font-semibold ${pitLocked || currentStep >= 3 ? 'text-white' : 'text-zinc-500'}">
+                ${pitLocked || currentStep >= 3 ? `Box Lap ${pitLap} (${pitLap}L / ${stint2Laps}L)` : 'Not set yet'}
+              </span>
+            </div>
           </div>
           <span class="text-[10px] ${pitLocked ? 'text-[#22C55E]' : 'text-zinc-500'}">${pitLocked ? 'LOCKED' : 'PENDING'}</span>
         </div>

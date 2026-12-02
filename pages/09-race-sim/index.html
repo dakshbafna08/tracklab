@@ -26,13 +26,13 @@
 
   <!-- Top Telemetry Header -->
   <header class="app-header">
-    <div class="flex items-center gap-4">
+    <button type="button" data-goto="11" class="flex items-center gap-4 cursor-pointer hover:opacity-85 transition-opacity bg-transparent border-0 p-0 text-left" title="Return to Dashboard">
       <span class="f1-badge">F1</span>
       <div>
         <span class="header-title block leading-none">LIVE TELEMETRY</span>
         <span id="sim-circuit-subtitle" class="mono text-[11px] text-zinc-400">Loading circuit...</span>
       </div>
-    </div>
+    </button>
 
     <div class="hidden md:flex items-center gap-3 mono text-xs">
       <span id="sim-data-pill" class="px-3 py-1 rounded-full bg-green-500/15 border border-green-500/40 text-[#22C55E]">
@@ -43,7 +43,8 @@
       </span>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button type="button" data-goto="11" class="header-link hidden sm:inline-block mr-1">Dashboard</button>
       <button id="btn-skip-finish" class="btn-outline py-1.5 px-4 text-xs">Skip to Finish</button>
       <button id="btn-go-results" class="btn-primary py-1.5 px-4 text-xs">Results &rarr;</button>
     </div>
@@ -198,15 +199,15 @@
       <section class="panel p-5 flex flex-col justify-between gap-4">
         <div>
           <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-4">
-            <span class="section-tag mb-0">Lap Progression</span>
-            <span class="mono text-[10px] text-zinc-500">higher = faster</span>
+            <span class="section-tag mb-0">Lap Time (s)</span>
+            <span class="mono text-[10px] text-zinc-400">higher = faster &uarr;</span>
           </div>
 
           <div class="sub-box p-3 mb-4 bg-black/40">
-            <canvas id="paceChart" width="290" height="145" class="w-full h-[145px]"></canvas>
-            <div class="flex justify-between mono text-[10px] text-zinc-500 mt-2">
-              <span class="text-white">— You</span>
-              <span class="text-[#A855F7]">— Strategy Agent</span>
+            <canvas id="paceChart" width="320" height="170" class="w-full h-[170px]"></canvas>
+            <div class="flex justify-between mono text-[10px] text-zinc-400 mt-2 pt-2 border-t border-white/10">
+              <span class="text-white font-semibold" id="legend-you-pace">— You</span>
+              <span class="text-[#A855F7] font-semibold" id="legend-opt-pace">— Strategy Agent</span>
             </div>
           </div>
 
@@ -399,31 +400,118 @@
       });
       setPlanBar('sim-opt', 'plan-opt-label', optStrat.stint1, optStrat.stint2, optStrat.pitLap, totalLaps);
 
-      // ---------- pace chart (faster laps drawn higher) ----------
+      // ---------- pace chart (faster laps drawn higher, full axes & pit markers) ----------
       const canvas = document.getElementById('paceChart');
       const ctx = canvas.getContext('2d');
       const allTimes = laps.concat(optLaps).map(l => l.time);
       const minT = Math.min(...allTimes) - 0.3;
       const maxT = Math.max(...allTimes) + 0.3;
       const range = Math.max(0.5, maxT - minT);
+      const pad = { left: 38, right: 10, top: 14, bottom: 22 };
+      const plotW = canvas.width - pad.left - pad.right;
+      const plotH = canvas.height - pad.top - pad.bottom;
+
+      const xForLap = (idx) => pad.left + (idx / Math.max(1, totalLaps - 1)) * plotW;
+      const yForTime = (t) => pad.top + plotH - ((maxT - t) / range) * plotH;
 
       function plotLine(arr, color) {
+        if (!arr.length) return;
         ctx.beginPath();
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
         arr.forEach((l, idx) => {
-          const x = (idx / Math.max(1, totalLaps - 1)) * (canvas.width - 16) + 8;
-          const y = canvas.height - 10 - ((maxT - l.time) / range) * (canvas.height - 20);
+          const x = xForLap(idx);
+          const y = yForTime(l.time);
           if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
         ctx.stroke();
+
+        // Highlight latest lap dot
+        const last = arr[arr.length - 1];
+        const lx = xForLap(arr.length - 1);
+        const ly = yForTime(last.time);
+        ctx.beginPath();
+        ctx.fillStyle = color;
+        ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+        ctx.fill();
       }
+
+      function drawPitMarker(lapNum, color, label, yOffset) {
+        const x = xForLap(Math.max(0, lapNum - 1));
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = '600 8px "JetBrains Mono", monospace';
+        ctx.textAlign = x > canvas.width - 44 ? 'right' : 'left';
+        ctx.fillText(label, x > canvas.width - 44 ? x - 3 : x + 3, pad.top + yOffset);
+        ctx.restore();
+      }
+
       function drawPaceChart(upToIdx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (upToIdx < 1) return;
-        plotLine(optLaps.slice(0, upToIdx + 1), OPTIMAL);
-        plotLine(laps.slice(0, upToIdx + 1), '#FFFFFF');
+
+        // Horizontal gridlines & Y-axis lap-time labels (top = fastest, bottom = slowest)
+        ctx.font = '500 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        [0, 0.5, 1].forEach(frac => {
+          const y = pad.top + frac * plotH;
+          const tVal = minT + frac * range;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#71717A';
+          ctx.fillText(`${tVal.toFixed(1)}s`, pad.left - 5, y);
+        });
+
+        // X-axis baseline & lap ticks
+        const midLap = Math.round(totalLaps / 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#71717A';
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+        ctx.fillText('L1', pad.left, pad.top + plotH + 6);
+        ctx.textAlign = 'center';
+        ctx.fillText(`L${midLap}`, xForLap(midLap - 1), pad.top + plotH + 6);
+        ctx.textAlign = 'right';
+        ctx.fillText(`L${totalLaps}`, pad.left + plotW, pad.top + plotH + 6);
+
+        // Pit stop vertical reference markers
+        drawPitMarker(pitLap, 'rgba(225, 6, 0, 0.75)', `PIT L${pitLap}`, 9);
+        if (optStrat.pitLap !== pitLap) {
+          drawPitMarker(optStrat.pitLap, 'rgba(168, 85, 247, 0.75)', `OPT L${optStrat.pitLap}`, 19);
+        }
+
+        // Plot lines from Lap 1 onward
+        const end = Math.max(0, upToIdx) + 1;
+        plotLine(optLaps.slice(0, end), OPTIMAL);
+        plotLine(laps.slice(0, end), '#FFFFFF');
+
+        // Live lap-time readouts in legend
+        const uLap = laps[Math.min(Math.max(0, upToIdx), laps.length - 1)];
+        const oLap = optLaps[Math.min(Math.max(0, upToIdx), optLaps.length - 1)];
+        const legYou = document.getElementById('legend-you-pace');
+        const legOpt = document.getElementById('legend-opt-pace');
+        if (legYou && uLap) legYou.textContent = `— You (${uLap.time.toFixed(2)}s)`;
+        if (legOpt && oLap) legOpt.textContent = `— Agent (${oLap.time.toFixed(2)}s)`;
       }
+      drawPaceChart(0);
 
       // ---------- radio ----------
       const radioFeed = document.getElementById('radio-feed');
